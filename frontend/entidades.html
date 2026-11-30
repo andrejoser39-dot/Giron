@@ -1,0 +1,29 @@
+<script src="../java/java.js"></script>
+<section id="bandeja-entrada">
+    <h2>Bandeja de Alertas Recibidas</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Descripción</th>
+                <th>Estado</th>
+                <th>Acción</th>
+            </tr>
+        </thead>
+        <tbody id="tabla-tickets">
+            <tr>
+                <td>#1024</td>
+                <td>Bache profundo en la Avenida Principal</td>
+                <td><span class="badge">En revisión</span></td>
+                <td>
+                    <select onchange="cambiarEstado(1024, this.value)">
+                        <option value="Recibido">Recibido</option>
+                        <option value="En revisión" selected>En revisión</option>
+                        <option value="En reparación">En reparación</option>
+                        <option value="Solucionado">Solucionado</option>
+                    </select>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</section>

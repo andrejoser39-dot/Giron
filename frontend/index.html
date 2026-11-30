@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    
+    <link rel="stylesheet" href="./assets/stilo.css">
+    
+    <title>Portal del Ciudadano</title>
+</head>
+<body>
+
+    <section id="registro-seccion">
+        <h2>Registro de Usuario</h2>
+        <form id="form-registro">
+            <input type="email" placeholder="Correo electrónico" required>
+            <input type="password" placeholder="Contraseña" required>
+            <button type="submit">Registrarse</button>
+        </form>
+        <button id="btn-anonimo">Continuar de forma Anónima</button>
+    </section>
+
+    <section id="reporte-seccion">
+        <h2>Reportar un Problema</h2>
+        <form id="form-reporte">
+            <textarea placeholder="Describe el problema aquí..." required></textarea>
+            
+            <input type="file" id="foto-problema" accept="image/*" required>
+            
+            <label>Selecciona la ubicación en el mapa:</label>
+            <div id="mapa" style="height: 300px; width: 100%;"></div>
+            <input type="hidden" id="latitud">
+            <input type="hidden" id="longitud">
+
+            <button type="submit">Enviar Reporte</button>
+        </form>
+    </section>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="./assets/js/java.js"></script>
+</body>
+</html>

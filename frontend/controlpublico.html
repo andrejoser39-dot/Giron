@@ -1,0 +1,28 @@
+<section id="dashboard">
+    <h2>Métricas de Transparencia Ciudadana</h2>
+    <div class="metrics-grid">
+        <div class="card">
+            <h3>Tiempo Promedio de Solución</h3>
+            <p id="tiempo-promedio">3.5 Días</p>
+        </div>
+    </div>
+    
+    <canvas id="graficoRetrasos" width="400" height="200"></canvas>
+</section>
+
+<script src="../java/java.js"></script>
+<script>
+    // JS para pintar el gráfico con datos simulados del backend
+    const ctx = document.getElementById('graficoRetrasos').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Alcaldía (Malla Vial)', 'Acueducto', 'Empresa de Energía'],
+            datasets: [{
+                label: 'Tickets con Retraso',
+                data: [12, 4, 19],
+                backgroundColor: ['#ff4d4d', '#ff9f43', '#00d2d3']
+            }]
+        }
+    });
+</script>
