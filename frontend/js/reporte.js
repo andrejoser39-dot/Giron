@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { crearReporte, verificarDuplicado } from "./api.js";
 
 const btnAnonimo = document.getElementById("btn-anonimo");
 const formReporte = document.getElementById("form-reporte");
@@ -8,6 +8,10 @@ const avisoBox = document.getElementById("aviso-reporte");
 
 const LAT_INICIAL = 7.0677;
 const LNG_INICIAL = -73.1706;
+const RADIO_DUPLICADO_METROS = 20;
+
+let mapa = null;
+let marcador = null;
 
 function mostrarAviso(texto, tipo = "ok") {
   if (!avisoBox) return;
@@ -20,17 +24,24 @@ function actualizarCoordenadas(lat, lng) {
   if (inputLng) inputLng.value = Number(lng).toFixed(8);
 }
 
+function limpiarUbicacion() {
+  if (inputLat) inputLat.value = "";
+  if (inputLng) inputLng.value = "";
+  if (marcador && mapa) {
+    mapa.removeLayer(marcador);
+    marcador = null;
+  }
+}
+
 function iniciarMapa() {
   const mapaEl = document.getElementById("mapa");
   if (!mapaEl || typeof L === "undefined") return;
 
-  const mapa = L.map("mapa").setView([LAT_INICIAL, LNG_INICIAL], 14);
+  mapa = L.map("mapa").setView([LAT_INICIAL, LNG_INICIAL], 14);
 
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     attribution: "&copy; OpenStreetMap contributors",
   }).addTo(mapa);
-
-  let marcador = null;
 
   mapa.on("click", async (e) => {
     const { lat, lng } = e.latlng;
@@ -43,7 +54,7 @@ function iniciarMapa() {
     }
 
     try {
-      const res = await api.verificarDuplicado(lat, lng, []);
+      const res = await verificarDuplicado(lat, lng, RADIO_DUPLICADO_METROS);
       if (res?.es_duplicado) {
         mostrarAviso(
           res.mensaje || "Ya existe un reporte cercano registrado en esta zona.",
@@ -76,21 +87,31 @@ formReporte?.addEventListener("submit", async (e) => {
     return;
   }
 
+  const botonSubmit = formReporte.querySelector('button[type="submit"]');
+  if (botonSubmit) botonSubmit.disabled = true;
+
   const formData = new FormData(formReporte);
   const esAnonimo = sessionStorage.getItem("modoReporte") === "anonimo";
   formData.append("modo_anonimo", esAnonimo ? "true" : "false");
 
   try {
-    const resultado = await api.crearReporte(formData);
-    const codigo = resultado?.codigo_seguimiento
-      ? ` Guarda tu código de seguimiento: ${resultado.codigo_seguimiento}`
-      : "";
-    mostrarAviso(`Reporte enviado correctamente.${codigo}`, "ok");
+    const resultado = await crearReporte(formData);
+    const partes = ["Reporte enviado correctamente."];
+
+    if (resultado?.codigo_seguimiento) {
+      partes.push(`Código de seguimiento: ${resultado.codigo_seguimiento}.`);
+    }
+    if (resultado?.agrupado_a_codigo) {
+      partes.push(`Se vinculó como apoyo al ticket ${resultado.agrupado_a_codigo}.`);
+    }
+
+    mostrarAviso(partes.join(" "), "ok");
     formReporte.reset();
-    if (inputLat) inputLat.value = "";
-    if (inputLng) inputLng.value = "";
+    limpiarUbicacion();
   } catch (err) {
     mostrarAviso(err.message, "error");
+  } finally {
+    if (botonSubmit) botonSubmit.disabled = false;
   }
 });
 

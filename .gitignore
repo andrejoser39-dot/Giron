@@ -1,20 +1,45 @@
-# 1. PYTHON (Ya lo tienes, mantener)
-python/venv/
+# Entornos virtuales y dependencias de Python
 venv/
-*.pyc
-__pycache__/
-
-# 2. JAVA (Compilados y ejecutables)
-*.class
-target/
-.gradle/
+.venv/
+env/
+ENV/
+*.egg-info/
+dist/
 build/
 
-# 3. VS CODE / EDITORES (Configuraciones locales de tu pantalla)
-.vscode/
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
+# Caché y compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Evidencias subidas en tiempo de ejecución
+python/backend/uploads/*
+!python/backend/uploads/.gitkeep
+
+# Logs y archivos temporales
+*.log
+*.tmp
+*.temp
+*.bak
 *.swp
+*.swo
+
+# Editores e IDEs (ej. VS Code)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# Archivos del sistema operativo (Windows / macOS / Linux)
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store

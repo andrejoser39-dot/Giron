@@ -1,0 +1,112 @@
+# GIRON — Sistema de Reportes Ciudadanos e Infraestructura Urbana
+
+Plataforma web cívica diseñada para que los ciudadanos de Girón, Santander, reporten incidencias de infraestructura urbana (baches, alumbrado público, alcantarillado, deslizamientos y residuos), geolocalicen el punto exacto en un mapa interactivo y permitan el seguimiento transparente por parte de las entidades municipales.
+
+---
+
+## Arquitectura y Tecnologías
+
+- **Frontend:** HTML5, CSS3, JavaScript modular (ES6+ con `Fetch API`) y mapas interactivos con **Leaflet** + OpenStreetMap.
+- **Backend:** Python 3 con **Flask**, `Flask-CORS`, `DBUtils` (*pool* de conexiones `PooledDB`), `PyMySQL`, `Werkzeug` (hashing de contraseñas y manejo seguro de archivos) y `python-dotenv`.
+- **Base de Datos:** **MySQL 8.0+** (`giron_db`) con modelo relacional normalizado (`entidades`, `categorias`, `usuarios`, `reportes`).
+
+---
+
+## Estructura del Proyecto
+
+```text
+giron/
+├── basedatos/
+│   └── schema.sql              # Esquema relacional y datos semilla (entidades y categorías)
+├── frontend/
+│   ├── assets/                 # Hojas de estilo y recursos estáticos
+│   ├── js/
+│   │   ├── api.js              # Cliente HTTP centralizado hacia la API Flask
+│   │   ├── reporte.js          # Lógica de mapa Leaflet, registro y envío de reportes
+│   │   ├── entidades.js        # Gestión de tickets por entidad responsable
+│   │   └── dashboard.js        # Panel de control público y métricas
+│   ├── index.html              # Portal ciudadano (registro y creación de reportes)
+│   ├── entidades.html          # Vista operativa para entidades municipales
+│   └── controlpublico.html     # Tablero público de seguimiento ciudadano
+├── python/
+│   └── backend/
+│       ├── uploads/            # Evidencias fotográficas subidas por ciudadanos
+│       ├── app.py              # Servidor API REST en Flask
+│       └── requirements.txt    # Dependencias del entorno Python
+├── .env.example                # Plantilla de variables de entorno
+├── .gitignore                  # Exclusiones de Git (.env, venv, uploads, cachés)
+└── README.md
+
+
+Estado Actual del Desarrollo
+Implementado y Probado
+Base de datos (giron_db): Tablas relacionales creadas con integridad referencial, estados de ciclo de vida (Recibido, En revisión, En reparación, Solucionado) y datos iniciales de entidades y categorías.
+
+API REST en Flask (app.py):
+
+GET /api/health — Verificación del estado del servidor y conexión al pool de MySQL.
+
+POST /api/usuarios — Registro de usuarios ciudadanos con validación de correo y almacenamiento seguro de contraseñas (generate_password_hash).
+
+POST /verificar-duplicado — Detección geográfica mediante fórmula de Haversine en un radio configurable (20 m por defecto) para evitar reportes duplicados.
+
+POST /api/reportes — Creación de tickets con generación automática de código de seguimiento (GIR-XXXXXX), soporte para modo anónimo o usuario registrado, subida de evidencia fotográfica (/uploads/...) y agrupación automática de apoyos sobre reportes activos cercanos de la misma categoría.
+
+GET /api/reportes — Listado filtrable por estado y entidad_id.
+
+PATCH /api/reportes/<id>/estado — Actualización de estado con registro automático de fecha_resolucion al marcar como Solucionado.
+
+Portal Ciudadano (index.html + api.js + reporte.js): Mapa interactivo centrado en Girón, captura de coordenadas, aviso de reportes cercanos y envío funcional de reportes hacia MySQL.
+
+Instalación y Ejecución Local
+1. Configurar la Base de Datos
+Abre MySQL Workbench o tu cliente MySQL.
+
+Ejecuta el script basedatos/schema.sql para crear giron_db, sus tablas y los registros iniciales de entidades y categorias.
+2. Configurar Variables de Entorno
+Copia .env.example a .env en la raíz del proyecto y ajusta tus credenciales:
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=tu_contrasena_mysql
+DB_NAME=giron_db
+FLASK_PORT=5000
+FLASK_ENV=development
+MAX_UPLOAD_MB=5
+
+3. Levantar el Backend (Flask)
+# Crear y activar entorno virtual (desde la raíz o python/backend)
+python -m venv venv
+source venv/Scripts/activate      # En Windows (Git Bash)
+# source venv/bin/activate        # En Linux / macOS
+
+# Instalar dependencias
+pip install -r python/backend/requirements.txt
+
+# Iniciar el servidor
+python python/backend/app.py
+
+4. Abrir el Frontend
+Sirve la carpeta frontend/ con un servidor local (por ejemplo Live Server en VS Code) y accede a index.html.
+
+Próximos Pasos y Mejoras Futuras
+Corto Plazo (Conexión de Vistas Restantes)
+[ ] Conectar entidades.html (entidades.js): Listar los tickets asignados a cada entidad, visualizar la evidencia fotográfica (resolverUrlEvidencia) y permitir cambiar estados (En revisión, En reparación, Solucionado) mediante PATCH /api/reportes/<id>/estado.
+
+[ ] Conectar controlpublico.html (dashboard.js): Mostrar indicadores públicos (total de reportes, resueltos, pendientes), mapa de calor o marcadores generales y buscador por codigo_seguimiento (GIR-XXXXXX).
+
+[ ] Conectar formulario de registro en index.html: Enlazar #form-registro con POST /api/usuarios para guardar el usuario_id en sesión al crear reportes no anónimos.
+
+Mediano Plazo (Seguridad y Experiencia de Usuario)
+[ ] Inicio de sesión y roles (POST /api/login): Autenticación con check_password_hash y control de acceso diferenciado para roles ciudadano, entidad y admin (JWT o sesiones).
+
+[ ] Consulta pública por código (GET /api/reportes/codigo/<codigo>): Endpoint dedicado para que cualquier ciudadano consulte el historial y estado de su ticket sin exponer el listado completo.
+
+[ ] Geolocalización automática del dispositivo: Botón "Usar mi ubicación actual" mediante la API navigator.geolocation del navegador.
+
+Largo Plazo (Escalabilidad)
+[ ] Notificaciones al ciudadano: Envío de correo electrónico cuando un reporte cambie de estado o sea marcado como Solucionado.
+
+[ ] Optimización de imágenes: Compresión y redimensionamiento automático de evidencias en el backend antes de guardarlas en disco o almacenamiento en la nube (S3 / Cloudinary).
+
+[ ] Despliegue en producción: Configuración con Gunicorn detrás de Nginx, variables de entorno seguras y respaldos programados de giron_db.
