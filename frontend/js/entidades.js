@@ -53,6 +53,51 @@ function claseBadgeEstado(estado = "") {
   return "badge";
 }
 
+function formatearFechaHora(fechaIso) {
+  if (!fechaIso) return "Sin registro";
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return String(fechaIso);
+
+  return fecha.toLocaleString("es-CO", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function resumirResolucionYEficacia(rep) {
+  const inicio = rep.fecha_creacion ? new Date(rep.fecha_creacion) : null;
+  const fin = rep.fecha_resolucion ? new Date(rep.fecha_resolucion) : null;
+
+  if (rep.estado === "Solucionado" && fin && !Number.isNaN(fin.getTime())) {
+    let eficaciaTexto = "Resuelto";
+    if (inicio && !Number.isNaN(inicio.getTime())) {
+      const horas = Math.max(0.1, (fin - inicio) / (1000 * 60 * 60));
+      eficaciaTexto =
+        horas >= 24
+          ? `Resuelto en ${horas.toFixed(1)} h (${(horas / 24).toFixed(1)} d)`
+          : `Resuelto en ${horas.toFixed(1)} h`;
+    }
+    return {
+      fechaTexto: formatearFechaHora(rep.fecha_resolucion),
+      eficaciaTexto,
+    };
+  }
+
+  let abiertoTexto = "En curso";
+  if (inicio && !Number.isNaN(inicio.getTime())) {
+    const horasAbierto = Math.max(0, (Date.now() - inicio) / (1000 * 60 * 60));
+    abiertoTexto = `Abierto hace ${horasAbierto.toFixed(1)} h`;
+  }
+
+  return {
+    fechaTexto: "Pendiente",
+    eficaciaTexto: abiertoTexto,
+  };
+}
+
 function poblarOpcionesFiltros(reportes) {
   const lista = Array.isArray(reportes) ? reportes : [];
 
@@ -134,7 +179,7 @@ function renderizarReportesAdmin(reportes) {
   if (!Array.isArray(reportes) || reportes.length === 0) {
     const filaVacia = document.createElement("tr");
     const celda = document.createElement("td");
-    celda.colSpan = 7;
+    celda.colSpan = 8;
     celda.textContent = "No hay reportes que coincidan con el filtro actual.";
     filaVacia.appendChild(celda);
     tbody.appendChild(filaVacia);
@@ -162,19 +207,12 @@ function renderizarReportesAdmin(reportes) {
     badge.textContent = rep.estado || "Recibido";
     tdEstado.appendChild(badge);
 
-    const tdTiempo = document.createElement("td");
-    const inputHoras = document.createElement("input");
-    inputHoras.type = "number";
-    inputHoras.min = "1";
-    inputHoras.max = "2160";
-    inputHoras.placeholder = "Horas (ej. 48)";
-    inputHoras.value = rep.tiempo_estimado_horas ?? "";
-    inputHoras.style.width = "110px";
-    inputHoras.setAttribute(
-      "aria-label",
-      `Tiempo requerido en horas para ${rep.codigo_seguimiento || rep.id}`
-    );
-    tdTiempo.appendChild(inputHoras);
+    const tdCreacion = document.createElement("td");
+    tdCreacion.textContent = formatearFechaHora(rep.fecha_creacion);
+
+    const tdResolucion = document.createElement("td");
+    const infoRes = resumirResolucionYEficacia(rep);
+    tdResolucion.innerHTML = `<div>${infoRes.fechaTexto}</div><small>${infoRes.eficaciaTexto}</small>`;
 
     const tdAccion = document.createElement("td");
     const select = document.createElement("select");
@@ -204,22 +242,26 @@ function renderizarReportesAdmin(reportes) {
     btnGuardar.addEventListener("click", async () => {
       btnGuardar.disabled = true;
       select.disabled = true;
-      inputHoras.disabled = true;
 
       const nuevoEstado = select.value;
-      const rawHoras = inputHoras.value.trim();
-      const horasNumero = rawHoras === "" ? null : Number(rawHoras);
 
       try {
-        const res = await actualizarEstadoReporte(rep.id, nuevoEstado, horasNumero);
+        const res = await actualizarEstadoReporte(rep.id, nuevoEstado);
         rep.estado = res.estado;
-        rep.tiempo_estimado_horas = res.tiempo_estimado_horas;
-        badge.className = claseBadgeEstado(res.estado);
-        badge.textContent = res.estado;
-        inputHoras.value = res.tiempo_estimado_horas ?? "";
+        if (res.estado === "Solucionado") {
+          rep.fecha_resolucion = res.fecha_resolucion || new Date().toISOString();
+        } else {
+          rep.fecha_resolucion = null;
+        }
+
+        badge.className = claseBadgeEstado(rep.estado);
+        badge.textContent = rep.estado;
+
+        const actualizado = resumirResolucionYEficacia(rep);
+        tdResolucion.innerHTML = `<div>${actualizado.fechaTexto}</div><small>${actualizado.eficaciaTexto}</small>`;
 
         mostrarAviso(
-          `Reporte ${rep.codigo_seguimiento || `#${rep.id}`} actualizado a "${res.estado}".`,
+          `Reporte ${rep.codigo_seguimiento || `#${rep.id}`} actualizado a "${rep.estado}".`,
           "ok"
         );
       } catch (err) {
@@ -230,14 +272,13 @@ function renderizarReportesAdmin(reportes) {
       } finally {
         btnGuardar.disabled = false;
         select.disabled = false;
-        inputHoras.disabled = false;
       }
     });
 
     tdAccion.appendChild(select);
     tdAccion.appendChild(btnGuardar);
 
-    tr.append(tdId, tdBarrio, tdCatEnt, tdDesc, tdEstado, tdTiempo, tdAccion);
+    tr.append(tdId, tdBarrio, tdCatEnt, tdDesc, tdEstado, tdCreacion, tdResolucion, tdAccion);
     tbody.appendChild(tr);
   }
 }
@@ -276,7 +317,7 @@ async function cargarReportesVista() {
   if (bloqueGestionAdmin) bloqueGestionAdmin.style.display = "block";
 
   if (subtituloAcceso) {
-    subtituloAcceso.textContent = `Sesión administrativa (${usuario.email}): gestiona estados, horas requeridas y filtros por barrio o entidad.`;
+    subtituloAcceso.textContent = `Sesión administrativa (${usuario.email}): gestiona estados, revisa fechas de resolución y mide la eficacia por reporte.`;
   }
 
   try {
@@ -286,7 +327,7 @@ async function cargarReportesVista() {
     aplicarFiltrosYRenderizar();
   } catch (err) {
     if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="7">No se pudieron cargar los reportes.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8">No se pudieron cargar los reportes.</td></tr>';
     }
     mostrarAviso(`Error al cargar reportes: ${err.message}`, "error");
   }

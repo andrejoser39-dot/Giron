@@ -53,15 +53,18 @@ function claseBadgeEstado(estado = "") {
   return "badge";
 }
 
-function formatearTiempo(horas) {
-  if (horas === null || horas === undefined || horas === "") return "Por definir";
-  const n = Number(horas);
-  if (Number.isNaN(n)) return "Por definir";
-  if (n >= 24 && n % 24 === 0) {
-    const dias = n / 24;
-    return `${n} h (${dias} ${dias === 1 ? "día" : "días"})`;
-  }
-  return `${n} h`;
+function formatearFechaHora(fechaIso) {
+  if (!fechaIso) return "Sin fecha registrada";
+  const fecha = new Date(fechaIso);
+  if (Number.isNaN(fecha.getTime())) return String(fechaIso);
+
+  return fecha.toLocaleString("es-CO", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function calcularMetricas(reportes) {
@@ -207,13 +210,24 @@ function renderizarTablaPublica(reportes) {
     badge.textContent = rep.estado || "Recibido";
     tdEstado.appendChild(badge);
 
-    const tdTiempo = document.createElement("td");
-    tdTiempo.textContent = formatearTiempo(rep.tiempo_estimado_horas);
+    const tdFechaCreacion = document.createElement("td");
+    tdFechaCreacion.textContent = formatearFechaHora(rep.fecha_creacion);
 
-    const tdApoyos = document.createElement("td");
-    tdApoyos.textContent = String(rep.apoyos ?? 0);
+    const tdFechaCulminacion = document.createElement("td");
+    tdFechaCulminacion.textContent =
+      rep.estado === "Solucionado" && rep.fecha_resolucion
+        ? formatearFechaHora(rep.fecha_resolucion)
+        : "Pendiente";
 
-    tr.append(tdCodigo, tdBarrio, tdCatEnt, tdDesc, tdEstado, tdTiempo, tdApoyos);
+    tr.append(
+      tdCodigo,
+      tdBarrio,
+      tdCatEnt,
+      tdDesc,
+      tdEstado,
+      tdFechaCreacion,
+      tdFechaCulminacion
+    );
     tablaPublicaEl.appendChild(tr);
   }
 }

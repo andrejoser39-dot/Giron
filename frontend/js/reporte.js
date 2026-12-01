@@ -143,7 +143,7 @@ formRegistro?.addEventListener("submit", async (e) => {
           "ok"
         );
         formRegistro.reset();
-        if (sesion.rol === "admin") {
+        if ((sesion.rol || "").toLowerCase() === "admin") {
           window.location.href = "./entidades.html";
         }
         return;
@@ -229,4 +229,11 @@ formReporte?.addEventListener("submit", async (e) => {
 });
 
 sincronizarNavegacionAdmin();
+const usuarioInicial = obtenerUsuarioSesion();
+if (usuarioInicial?.email && sessionStorage.getItem("modoReporte") !== "anonimo") {
+  mostrarAviso(
+    `Sesión activa como ${usuarioInicial.nombre || usuarioInicial.email} (${usuarioInicial.rol || "ciudadano"}).`,
+    "ok"
+  );
+}
 iniciarMapa();
