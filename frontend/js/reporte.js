@@ -1,5 +1,13 @@
-import { crearReporte, verificarDuplicado } from "./api.js";
+import {
+  crearReporte,
+  iniciarSesion,
+  registrarUsuario,
+  verificarDuplicado,
+} from "./api.js";
 
+const formRegistro = document.getElementById("form-registro");
+const correoInput = document.getElementById("registro-correo");
+const passwordInput = document.getElementById("registro-password");
 const btnAnonimo = document.getElementById("btn-anonimo");
 const formReporte = document.getElementById("form-reporte");
 const inputLat = document.getElementById("latitud");
@@ -12,6 +20,20 @@ const RADIO_DUPLICADO_METROS = 20;
 
 let mapa = null;
 let marcador = null;
+
+function obtenerUsuarioSesion() {
+  try {
+    const raw = sessionStorage.getItem("gironUsuario");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarUsuarioSesion(usuario) {
+  sessionStorage.setItem("gironUsuario", JSON.stringify(usuario));
+  sessionStorage.removeItem("modoReporte");
+}
 
 function mostrarAviso(texto, tipo = "ok") {
   if (!avisoBox) return;
@@ -43,6 +65,10 @@ function iniciarMapa() {
     attribution: "&copy; OpenStreetMap contributors",
   }).addTo(mapa);
 
+  setTimeout(() => {
+    mapa?.invalidateSize();
+  }, 150);
+
   mapa.on("click", async (e) => {
     const { lat, lng } = e.latlng;
     actualizarCoordenadas(lat, lng);
@@ -67,8 +93,65 @@ function iniciarMapa() {
   });
 }
 
+formRegistro?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const email = correoInput?.value.trim() || "";
+  const password = passwordInput?.value || "";
+
+  if (!email || !password) {
+    mostrarAviso("Ingresa tu correo electrónico y contraseña.", "error");
+    return;
+  }
+
+  const botonSubmit = formRegistro.querySelector('button[type="submit"]');
+  if (botonSubmit) botonSubmit.disabled = true;
+
+  try {
+    const creado = await registrarUsuario({ email, password });
+    guardarUsuarioSesion({
+      id: creado.id,
+      nombre: creado.nombre || email.split("@")[0],
+      email: creado.email || email,
+      rol: creado.rol || "ciudadano",
+    });
+    mostrarAviso(
+      `Registro exitoso (${creado.email || email}). Ya puedes enviar tu reporte.`,
+      "ok"
+    );
+    formRegistro.reset();
+  } catch (err) {
+    // Si ya existe en MySQL (409), intentamos iniciar sesión para recuperar su rol (ej. admin)
+    if (err.status === 409) {
+      try {
+        const sesion = await iniciarSesion({ email, password });
+        guardarUsuarioSesion(sesion);
+        mostrarAviso(
+          `Sesión iniciada como ${sesion.nombre} (${sesion.rol}).`,
+          "ok"
+        );
+        formRegistro.reset();
+        if (sesion.rol === "admin" || sesion.rol === "entidad") {
+          window.location.href = "./entidades.html";
+        }
+        return;
+      } catch (loginErr) {
+        mostrarAviso(
+          loginErr.message || "El correo ya existe; verifica tu contraseña.",
+          "error"
+        );
+        return;
+      }
+    }
+    mostrarAviso(err.message || "No se pudo completar el registro.", "error");
+  } finally {
+    if (botonSubmit) botonSubmit.disabled = false;
+  }
+});
+
 btnAnonimo?.addEventListener("click", () => {
   sessionStorage.setItem("modoReporte", "anonimo");
+  sessionStorage.removeItem("gironUsuario");
   mostrarAviso(
     "Modo incógnito activado: tu denuncia se registrará sin asociar tu identidad.",
     "ok"
@@ -92,7 +175,12 @@ formReporte?.addEventListener("submit", async (e) => {
 
   const formData = new FormData(formReporte);
   const esAnonimo = sessionStorage.getItem("modoReporte") === "anonimo";
+  const usuario = obtenerUsuarioSesion();
+
   formData.append("modo_anonimo", esAnonimo ? "true" : "false");
+  if (!esAnonimo && usuario?.id) {
+    formData.append("usuario_id", String(usuario.id));
+  }
 
   try {
     const resultado = await crearReporte(formData);

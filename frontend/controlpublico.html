@@ -1,28 +1,107 @@
-<section id="dashboard">
-    <h2>Métricas de Transparencia Ciudadana</h2>
-    <div class="metrics-grid">
-        <div class="card">
-            <h3>Tiempo Promedio de Solución</h3>
-            <p id="tiempo-promedio">3.5 Días</p>
-        </div>
-    </div>
-    
-    <canvas id="graficoRetrasos" width="400" height="200"></canvas>
-</section>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="./assets/stilo.css">
+    <title>GIRON — Control Público y Transparencia</title>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="./index.html" class="brand">
+                <span class="brand-emblem" aria-hidden="true">
+                    <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+                        <rect x="2" y="2" width="32" height="32" rx="10" fill="currentColor" fill-opacity="0.14" />
+                        <path d="M18 8C13.858 8 10.5 11.358 10.5 15.5C10.5 21.125 18 28 18 28C18 28 25.5 21.125 25.5 15.5C25.5 11.358 22.142 8 18 8Z" stroke="currentColor" stroke-width="2.2" />
+                        <circle cx="18" cy="15.5" r="2.8" fill="currentColor" />
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <strong>GIRON</strong>
+                    <small>Control Público · Santander</small>
+                </span>
+            </a>
 
-<script src="../java/java.js"></script>
-<script>
-    // JS para pintar el gráfico con datos simulados del backend
-    const ctx = document.getElementById('graficoRetrasos').getContext('2d');
-    new Chart(ctx, {
-        type: 'bar',
-        data: {
-            labels: ['Alcaldía (Malla Vial)', 'Acueducto', 'Empresa de Energía'],
-            datasets: [{
-                label: 'Tickets con Retraso',
-                data: [12, 4, 19],
-                backgroundColor: ['#ff4d4d', '#ff9f43', '#00d2d3']
-            }]
-        }
-    });
-</script>
+            <nav class="nav-links" aria-label="Navegación principal">
+                <a href="./index.html" class="nav-link">Reportar</a>
+                <a href="./controlpublico.html" class="nav-link active">Control Público</a>
+                <a href="./entidades.html" class="nav-link">Entidades</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-inner">
+            <div class="hero-copy">
+                <span class="hero-badge">Transparencia Ciudadana</span>
+                <h1>Métricas de Transparencia Ciudadana</h1>
+                <p>Consulta el estado de los reportes urbanos, el tiempo requerido por emergencia y el seguimiento por código.</p>
+            </div>
+        </div>
+    </section>
+
+    <main class="main-container">
+        <div id="aviso-dashboard" class="mensaje-estado" role="alert"></div>
+
+        <section class="card">
+            <div class="card-header">
+                <span class="card-icon card-icon-verde" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                        <path d="M4 14L8.5 9.5L11.5 12.5L16 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </span>
+                <div>
+                    <h2>Tiempo Promedio Requerido / Solución</h2>
+                    <p id="resumen-estados" class="card-subtitle">Indicador general de atención de reportes en Girón (solo consulta)</p>
+                </div>
+            </div>
+            <p id="metrica-promedio"><strong>Cargando métricas...</strong></p>
+        </section>
+
+        <section class="card" style="margin-top: 1.25rem;">
+            <div class="card-header">
+                <span class="card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                        <rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.7" />
+                        <path d="M7 8H13M7 12H11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    </svg>
+                </span>
+                <div>
+                    <h2>Seguimiento Público de Emergencias</h2>
+                    <p class="card-subtitle">Vista pública de solo lectura con códigos <code>GIR-</code>, estado y tiempo estimado</p>
+                </div>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Categoría / Entidad</th>
+                            <th>Descripción</th>
+                            <th>Estado</th>
+                            <th>Tiempo requerido</th>
+                            <th>Apoyos</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-publica">
+                        <tr>
+                            <td colspan="6">Cargando reportes públicos...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <span>GIRON · Participación y seguimiento urbano</span>
+            <span>Villa de los Caballeros</span>
+        </div>
+    </footer>
+
+    <script type="module" src="./js/dashboard.js"></script>
+</body>
+</html>

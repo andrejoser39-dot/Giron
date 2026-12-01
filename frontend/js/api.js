@@ -111,14 +111,31 @@ export function obtenerReportes(filtros = {}) {
 }
 
 /**
- * Actualiza el estado de un reporte en MySQL.
+ * Actualiza el estado y opcionalmente el tiempo estimado (en horas) de un reporte en MySQL.
  * @param {number|string} reporteId
  * @param {"Recibido"|"En revisión"|"En reparación"|"Solucionado"} estado
+ * @param {number|null} [tiempoEstimadoHoras=null]
  */
-export function actualizarEstadoReporte(reporteId, estado) {
+export function actualizarEstadoReporte(reporteId, estado, tiempoEstimadoHoras = null) {
+  const headers = {};
+  try {
+    const raw = sessionStorage.getItem("gironUsuario");
+    const usuario = raw ? JSON.parse(raw) : null;
+    if (usuario?.id) headers["X-User-Id"] = String(usuario.id);
+    if (usuario?.email) headers["X-User-Email"] = String(usuario.email);
+  } catch (_) {
+    // Ignorar errores de lectura de sessionStorage
+  }
+
+  const cuerpo = { estado };
+  if (tiempoEstimadoHoras !== undefined && tiempoEstimadoHoras !== null) {
+    cuerpo.tiempo_estimado_horas = tiempoEstimadoHoras;
+  }
+
   return peticionJson(`/api/reportes/${encodeURIComponent(reporteId)}/estado`, {
     method: "PATCH",
-    body: JSON.stringify({ estado }),
+    headers,
+    body: JSON.stringify(cuerpo),
   });
 }
 
@@ -131,4 +148,33 @@ export function resolverUrlEvidencia(fotoUrl) {
   if (/^https?:\/\//i.test(fotoUrl)) return fotoUrl;
   const rutaNormalizada = fotoUrl.startsWith("/") ? fotoUrl : `/${fotoUrl}`;
   return `${API_BASE_URL}${rutaNormalizada}`;
+}
+
+/**
+ * Registra un nuevo usuario ciudadano en MySQL.
+ * @param {{ nombre?: string, email: string, password: string }} datos
+ */
+export function registrarUsuario(datos) {
+  return peticionJson("/api/usuarios", {
+    method: "POST",
+    body: JSON.stringify({
+      nombre: datos.nombre,
+      email: datos.email,
+      password: datos.password,
+    }),
+  });
+}
+
+/**
+ * Autentica un usuario existente y devuelve su perfil y rol.
+ * @param {{ email: string, password: string }} credenciales
+ */
+export function iniciarSesion(credenciales) {
+  return peticionJson("/api/login", {
+    method: "POST",
+    body: JSON.stringify({
+      email: credenciales.email,
+      password: credenciales.password,
+    }),
+  });
 }

@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request, send_from_directory
 from flask_cors import CORS
 import pymysql
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -66,6 +66,28 @@ def distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
 
 def generar_codigo_seguimiento() -> str:
     return f"GIR-{secrets.token_hex(3).upper()}"
+
+
+def obtener_usuario_solicitante(cur):
+    """Verifica el usuario por cabecera X-User-Id o X-User-Email contra MySQL."""
+    user_id = (request.headers.get("X-User-Id") or "").strip()
+    user_email = (request.headers.get("X-User-Email") or "").strip().lower()
+
+    if user_id.isdigit():
+        cur.execute(
+            "SELECT id, nombre, email, rol FROM usuarios WHERE id = %s",
+            (int(user_id),),
+        )
+        return cur.fetchone()
+
+    if user_email:
+        cur.execute(
+            "SELECT id, nombre, email, rol FROM usuarios WHERE email = %s",
+            (user_email,),
+        )
+        return cur.fetchone()
+
+    return None
 
 
 @app.errorhandler(400)
@@ -140,12 +162,51 @@ def registrar_usuario():
             "id": nuevo_id,
             "nombre": nombre,
             "email": email,
+            "rol": "ciudadano",
             "mensaje": "Usuario registrado correctamente",
         }), 201
     except Exception:
         if conn:
             conn.rollback()
         raise
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.route("/api/login", methods=["POST"])
+def iniciar_sesion():
+    datos = request.get_json(silent=True) or request.form or {}
+    email = (datos.get("email") or datos.get("correo") or "").strip().lower()
+    password = datos.get("password") or datos.get("contrasena") or ""
+
+    if not email or not password:
+        return jsonify({"error": "Debes ingresar tu correo y contraseña"}), 400
+
+    conn = None
+    try:
+        conn = obtener_conexion()
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, nombre, email, password_hash, rol
+                FROM usuarios
+                WHERE email = %s
+                """,
+                (email,),
+            )
+            usuario = cur.fetchone()
+
+        if not usuario or not check_password_hash(usuario["password_hash"], password):
+            return jsonify({"error": "Correo o contraseña incorrectos"}), 401
+
+        return jsonify({
+            "id": usuario["id"],
+            "nombre": usuario["nombre"],
+            "email": usuario["email"],
+            "rol": usuario["rol"],
+            "mensaje": f"Sesión iniciada como {usuario['rol']}",
+        }), 200
     finally:
         if conn:
             conn.close()
@@ -335,6 +396,7 @@ def listar_reportes():
             r.longitud,
             r.foto_url,
             r.estado,
+            r.tiempo_estimado_horas,
             r.apoyos,
             r.reporte_padre_id,
             r.creado_en AS fecha_creacion,
@@ -387,29 +449,66 @@ def actualizar_estado_reporte(reporte_id: int):
     if nuevo_estado not in estados_validos:
         return jsonify({"error": "Estado no válido"}), 400
 
+    tiempo_raw = data.get("tiempo_estimado_horas")
+    tiempo_horas = None
+    if tiempo_raw is not None and str(tiempo_raw).strip() != "":
+        try:
+            tiempo_horas = int(tiempo_raw)
+            if tiempo_horas < 1 or tiempo_horas > 2160:
+                return jsonify({"error": "El tiempo requerido debe estar entre 1 y 2160 horas"}), 400
+        except (TypeError, ValueError):
+            return jsonify({"error": "El tiempo requerido debe ser un número entero de horas"}), 400
+
     conn = None
     try:
         conn = obtener_conexion()
         with conn.cursor() as cur:
-            cur.execute("SELECT id, estado FROM reportes WHERE id = %s", (reporte_id,))
+            solicitante = obtener_usuario_solicitante(cur)
+            if not solicitante:
+                return jsonify({"error": "Debes iniciar sesión para modificar reportes"}), 401
+
+            if solicitante["rol"] not in {"admin", "entidad"}:
+                return jsonify({"error": "Solo un administrador o entidad puede modificar reportes"}), 403
+
+            cur.execute(
+                "SELECT id, estado, tiempo_estimado_horas FROM reportes WHERE id = %s",
+                (reporte_id,),
+            )
             actual = cur.fetchone()
             if not actual:
                 return jsonify({"error": "Reporte no encontrado"}), 404
 
+            tiempo_final = (
+                tiempo_horas if tiempo_raw is not None and str(tiempo_raw).strip() != ""
+                else actual["tiempo_estimado_horas"]
+            )
+
             if nuevo_estado == "Solucionado":
                 ahora = datetime.now(timezone.utc).replace(tzinfo=None)
                 cur.execute(
-                    "UPDATE reportes SET estado = %s, fecha_resolucion = %s WHERE id = %s",
-                    (nuevo_estado, ahora, reporte_id),
+                    """
+                    UPDATE reportes
+                    SET estado = %s, tiempo_estimado_horas = %s, fecha_resolucion = %s
+                    WHERE id = %s
+                    """,
+                    (nuevo_estado, tiempo_final, ahora, reporte_id),
                 )
             else:
                 cur.execute(
-                    "UPDATE reportes SET estado = %s, fecha_resolucion = NULL WHERE id = %s",
-                    (nuevo_estado, reporte_id),
+                    """
+                    UPDATE reportes
+                    SET estado = %s, tiempo_estimado_horas = %s, fecha_resolucion = NULL
+                    WHERE id = %s
+                    """,
+                    (nuevo_estado, tiempo_final, reporte_id),
                 )
 
         conn.commit()
-        return jsonify({"id": reporte_id, "estado": nuevo_estado}), 200
+        return jsonify({
+            "id": reporte_id,
+            "estado": nuevo_estado,
+            "tiempo_estimado_horas": tiempo_final,
+        }), 200
     except Exception:
         if conn:
             conn.rollback()

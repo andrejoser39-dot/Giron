@@ -1,92 +1,152 @@
-import { api } from "./api.js";
+import { obtenerReportes } from "./api.js";
 
-const tiempoPromedioEl = document.getElementById("tiempo-promedio");
-const canvasRetrasos = document.getElementById("graficoRetrasos");
-const avisoDashboard = document.getElementById("aviso-dashboard");
+const metricaEl = document.getElementById("metrica-promedio");
+const resumenEstadosEl = document.getElementById("resumen-estados");
+const tablaPublicaEl = document.getElementById("tabla-publica");
+const avisoEl = document.getElementById("aviso-dashboard");
 
-let instanciaGrafico = null;
-
-function mostrarAviso(texto, tipo = "error") {
-  if (!avisoDashboard) {
-    console.error(texto);
+function mostrarAviso(texto, tipo = "ok") {
+  if (!avisoEl) {
+    if (tipo === "error") console.error(texto);
     return;
   }
-  avisoDashboard.textContent = texto;
-  avisoDashboard.className = `mensaje-estado visible ${tipo}`;
+  avisoEl.textContent = texto;
+  avisoEl.className = `mensaje-estado visible ${tipo}`;
 }
 
-function calcularPromedioDias(reportes) {
-  const resueltos = reportes.filter((r) => r.fecha_creacion && r.fecha_resolucion);
-  if (resueltos.length === 0) return "Sin datos";
-
-  const totalDias = resueltos.reduce((acc, r) => {
-    const inicio = new Date(r.fecha_creacion).getTime();
-    const fin = new Date(r.fecha_resolucion).getTime();
-    if (Number.isNaN(inicio) || Number.isNaN(fin) || fin < inicio) return acc;
-    return acc + (fin - inicio) / (1000 * 60 * 60 * 24);
-  }, 0);
-
-  return `${(totalDias / resueltos.length).toFixed(1)} Días`;
+function claseBadgeEstado(estado = "") {
+  const limpio = estado
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (limpio.includes("revision")) return "badge revision";
+  if (limpio.includes("reparacion")) return "badge reparacion";
+  if (limpio.includes("solucionado")) return "badge solucionado";
+  return "badge";
 }
 
-function pintarGraficoPorEntidad(reportes) {
-  if (!canvasRetrasos || typeof Chart === "undefined") return;
+function formatearTiempo(horas) {
+  if (horas === null || horas === undefined || horas === "") return "Por definir";
+  const n = Number(horas);
+  if (Number.isNaN(n)) return "Por definir";
+  if (n >= 24 && n % 24 === 0) {
+    const dias = n / 24;
+    return `${n} h (${dias} ${dias === 1 ? "día" : "días"})`;
+  }
+  return `${n} h`;
+}
 
-  const conteoPorEntidad = {};
-  reportes.forEach((r) => {
-    if (r.estado !== "Solucionado") {
-      const entidad = r.entidad || r.nombre_entidad || "Sin asignar";
-      conteoPorEntidad[entidad] = (conteoPorEntidad[entidad] || 0) + 1;
+function calcularMetricas(reportes) {
+  const lista = Array.isArray(reportes) ? reportes : [];
+  const total = lista.length;
+
+  const conteo = {
+    Recibido: 0,
+    "En revisión": 0,
+    "En reparación": 0,
+    Solucionado: 0,
+  };
+
+  const tiemposHoras = [];
+
+  for (const rep of lista) {
+    if (conteo[rep.estado] !== undefined) {
+      conteo[rep.estado] += 1;
     }
-  });
 
-  const labels = Object.keys(conteoPorEntidad);
-  const valores = Object.values(conteoPorEntidad);
-
-  if (instanciaGrafico) {
-    instanciaGrafico.destroy();
+    if (
+      rep.tiempo_estimado_horas !== null &&
+      rep.tiempo_estimado_horas !== undefined &&
+      String(rep.tiempo_estimado_horas).trim() !== ""
+    ) {
+      const h = Number(rep.tiempo_estimado_horas);
+      if (!Number.isNaN(h) && h > 0) {
+        tiemposHoras.push(h);
+      }
+    } else if (
+      rep.estado === "Solucionado" &&
+      rep.fecha_creacion &&
+      rep.fecha_resolucion
+    ) {
+      const diffMs = new Date(rep.fecha_resolucion) - new Date(rep.fecha_creacion);
+      const horasReal = diffMs / (1000 * 60 * 60);
+      if (!Number.isNaN(horasReal) && horasReal > 0) {
+        tiemposHoras.push(horasReal);
+      }
+    }
   }
 
-  instanciaGrafico = new Chart(canvasRetrasos.getContext("2d"), {
-    type: "bar",
-    data: {
-      labels: labels.length ? labels : ["Sin reportes activos"],
-      datasets: [
-        {
-          label: "Reportes activos",
-          data: valores.length ? valores : [0],
-          backgroundColor: ["#1e3a8a", "#0284c7", "#0d9488", "#d97706"],
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: {
-            precision: 0,
-          },
-        },
-      },
-    },
-  });
+  if (metricaEl) {
+    if (tiemposHoras.length > 0) {
+      const promedioHoras =
+        tiemposHoras.reduce((acc, val) => acc + val, 0) / tiemposHoras.length;
+      const promedioDias = (promedioHoras / 24).toFixed(1);
+      metricaEl.innerHTML = `<strong>${promedioHoras.toFixed(1)} Horas</strong> (${promedioDias} días promedio en ${tiemposHoras.length} ${tiemposHoras.length === 1 ? "reporte con tiempo asignado" : "reportes con tiempo asignado"})`;
+    } else {
+      metricaEl.innerHTML = `<strong>Sin tiempo asignado aún</strong> (${total} ${total === 1 ? "reporte registrado" : "reportes registrados"})`;
+    }
+  }
+
+  if (resumenEstadosEl) {
+    resumenEstadosEl.textContent = `Total: ${total} · Recibidos: ${conteo["Recibido"]} · En revisión: ${conteo["En revisión"]} · En reparación: ${conteo["En reparación"]} · Solucionados: ${conteo["Solucionado"]}`;
+  }
 }
 
-async function iniciarDashboard() {
+function renderizarTablaPublica(reportes) {
+  if (!tablaPublicaEl) return;
+
+  if (!Array.isArray(reportes) || reportes.length === 0) {
+    tablaPublicaEl.innerHTML =
+      '<tr><td colspan="6">Aún no hay reportes registrados en Girón.</td></tr>';
+    return;
+  }
+
+  tablaPublicaEl.innerHTML = "";
+
+  for (const rep of reportes) {
+    const tr = document.createElement("tr");
+
+    const tdCodigo = document.createElement("td");
+    tdCodigo.textContent = rep.codigo_seguimiento || `#${rep.id}`;
+
+    const tdCatEnt = document.createElement("td");
+    tdCatEnt.textContent = `${rep.categoria || "General"} · ${rep.entidad || "Entidad municipal"}`;
+
+    const tdDesc = document.createElement("td");
+    tdDesc.textContent = rep.descripcion || "Sin descripción";
+
+    const tdEstado = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = claseBadgeEstado(rep.estado);
+    badge.textContent = rep.estado || "Recibido";
+    tdEstado.appendChild(badge);
+
+    const tdTiempo = document.createElement("td");
+    tdTiempo.textContent = formatearTiempo(rep.tiempo_estimado_horas);
+
+    const tdApoyos = document.createElement("td");
+    tdApoyos.textContent = String(rep.apoyos ?? 0);
+
+    tr.append(tdCodigo, tdCatEnt, tdDesc, tdEstado, tdTiempo, tdApoyos);
+    tablaPublicaEl.appendChild(tr);
+  }
+}
+
+async function cargarDashboardPublico() {
   try {
-    const reportes = await api.listarReportes();
-    if (!Array.isArray(reportes)) return;
-
-    if (tiempoPromedioEl) {
-      tiempoPromedioEl.textContent = calcularPromedioDias(reportes);
-    }
-
-    pintarGraficoPorEntidad(reportes);
+    const reportes = await obtenerReportes();
+    calcularMetricas(reportes);
+    renderizarTablaPublica(reportes);
   } catch (err) {
-    if (tiempoPromedioEl) tiempoPromedioEl.textContent = "--";
-    mostrarAviso(`No se pudieron cargar las métricas: ${err.message}`, "error");
+    if (metricaEl) {
+      metricaEl.innerHTML = "<strong>No disponible</strong>";
+    }
+    if (tablaPublicaEl) {
+      tablaPublicaEl.innerHTML =
+        '<tr><td colspan="6">No se pudieron cargar los reportes públicos.</td></tr>';
+    }
+    mostrarAviso(`Error al cargar métricas públicas: ${err.message}`, "error");
   }
 }
 
-iniciarDashboard();
+cargarDashboardPublico();
