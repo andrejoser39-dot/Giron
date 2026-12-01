@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS reportes (
     longitud DECIMAL(11, 8) NOT NULL,
     foto_url VARCHAR(255) NULL,
     estado ENUM('Recibido', 'En revisión', 'En reparación', 'Solucionado') NOT NULL DEFAULT 'Recibido',
+    tiempo_estimado_horas INT UNSIGNED NULL DEFAULT NULL,
     creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     fecha_resolucion DATETIME NULL,

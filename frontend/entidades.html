@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="./assets/stilo.css">
-    <title>GIRON — Bandeja de Entidades</title>
+    <title>GIRON — Administración de Entidades</title>
 </head>
 <body>
     <header class="topbar">
@@ -19,14 +19,14 @@
                 </span>
                 <span class="brand-text">
                     <strong>GIRON</strong>
-                    <small>Gestión de Entidades · Santander</small>
+                    <small>Administración de Entidades · Santander</small>
                 </span>
             </a>
 
             <nav class="nav-links" aria-label="Navegación principal">
-                <a href="./index.html" class="nav-link">Reportar</a>
-                <a href="./controlpublico.html" class="nav-link">Control Público</a>
-                <a href="./entidades.html" class="nav-link active">Entidades</a>
+                    <a href="./index.html" class="nav-link">Reportar</a>
+                    <a href="./controlpublico.html" class="nav-link">Control Público</a>
+                    <a href="./entidades.html" class="nav-link" id="nav-entidades" style="display: none;">Entidades</a>
             </nav>
         </div>
     </header>
@@ -34,7 +34,33 @@
     <main class="main-container" style="margin-top: 1.5rem;">
         <div id="aviso-entidades" class="mensaje-estado" role="alert"></div>
 
-        <section class="card">
+        <section id="bloque-acceso-restringido" class="card" style="display: none;">
+            <div class="card-header">
+                <span class="card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                        <rect x="4" y="9" width="12" height="8" rx="2" stroke="currentColor" stroke-width="1.7" />
+                        <path d="M7 9V6.5a3 3 0 0 1 6 0V9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    </svg>
+                </span>
+                <div>
+                    <h2>Acceso Exclusivo para Administrador</h2>
+                    <p class="card-subtitle">
+                        Esta sección está reservada para la gestión administrativa de entidades y reportes.
+                    </p>
+                </div>
+            </div>
+
+            <p style="margin-bottom: 1rem;">
+                Si eres ciudadano y deseas consultar estados o buscar tu código <code>GIR-</code>, ingresa a <strong>Control Público</strong> o envía un reporte desde el inicio.
+            </p>
+
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                <a href="./controlpublico.html" class="btn btn-primary">Ir a Control Público</a>
+                <a href="./index.html" class="btn btn-secondary">Volver a Reportar</a>
+            </div>
+        </section>
+
+        <section id="bloque-gestion-admin" class="card" style="display: none;">
             <div class="card-header">
                 <span class="card-icon" aria-hidden="true">
                     <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
@@ -43,10 +69,42 @@
                     </svg>
                 </span>
                 <div>
-                    <h2>Bandeja de Alertas Recibidas</h2>
+                    <h2>Bandeja Administrativa de Emergencias</h2>
                     <p id="subtitulo-acceso" class="card-subtitle">
-                        Consulta pública de reportes. Solo el administrador puede modificar estado y tiempo requerido.
+                        Filtra por código GIR-, entidad o barrio, asigna horas requeridas y actualiza el estado de cada reporte.
                     </p>
+                </div>
+            </div>
+
+            <div class="filtros-barra" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; align-items: end;">
+                <div class="campo" style="margin-bottom: 0;">
+                    <label for="buscar-codigo-entidades">Buscar por código GIR- o texto:</label>
+                    <input
+                        type="search"
+                        id="buscar-codigo-entidades"
+                        placeholder="Ej. GIR-622913, hueco, El Poblado..."
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="campo" style="margin-bottom: 0;">
+                    <label for="filtro-entidad-entidades">Entidad responsable:</label>
+                    <select id="filtro-entidad-entidades">
+                        <option value="">Todas las entidades</option>
+                    </select>
+                </div>
+
+                <div class="campo" style="margin-bottom: 0;">
+                    <label for="filtro-barrio-entidades">Barrio / sector:</label>
+                    <select id="filtro-barrio-entidades">
+                        <option value="">Todos los barrios</option>
+                    </select>
+                </div>
+
+                <div>
+                    <button type="button" id="btn-limpiar-filtros-entidades" class="btn btn-secondary">
+                        Limpiar filtros
+                    </button>
                 </div>
             </div>
 
@@ -55,6 +113,8 @@
                     <thead>
                         <tr>
                             <th>Código / ID</th>
+                            <th>Barrio</th>
+                            <th>Categoría / Entidad</th>
                             <th>Descripción</th>
                             <th>Estado</th>
                             <th>Tiempo requerido</th>
@@ -63,7 +123,7 @@
                     </thead>
                     <tbody id="tabla-reportes">
                         <tr>
-                            <td colspan="5">Cargando reportes...</td>
+                            <td colspan="7">Cargando reportes...</td>
                         </tr>
                     </tbody>
                 </table>

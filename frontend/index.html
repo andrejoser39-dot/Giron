@@ -26,9 +26,9 @@
             </a>
 
             <nav class="nav-links" aria-label="Navegación principal">
-                <a href="./index.html" class="nav-link active">Reportar</a>
-                <a href="./controlpublico.html" class="nav-link">Control Público</a>
-                <a href="./entidades.html" class="nav-link">Entidades</a>
+                    <a href="./index.html" class="nav-link">Reportar</a>
+                    <a href="./controlpublico.html" class="nav-link">Control Público</a>
+                    <a href="./entidades.html" class="nav-link" id="nav-entidades" style="display: none;">Entidades</a>
             </nav>
         </div>
     </header>
@@ -164,6 +164,11 @@
                             <option value="3">Alcantarillado / Inundaciones</option>
                             <option value="4">Espacio público / Residuos</option>
                         </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="barrio">Barrio o sector:</label>
+                        <input type="text" id="barrio" name="barrio" maxlength="100" placeholder="Ej. El Poblado, Rincón de Girón, Centro..." required>
                     </div>
 
                     <div class="campo">

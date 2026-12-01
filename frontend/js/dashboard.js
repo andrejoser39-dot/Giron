@@ -2,8 +2,36 @@ import { obtenerReportes } from "./api.js";
 
 const metricaEl = document.getElementById("metrica-promedio");
 const resumenEstadosEl = document.getElementById("resumen-estados");
+const metricaRecibidoEl = document.getElementById("metrica-recibido");
+const metricaRevisionEl = document.getElementById("metrica-revision");
+const metricaReparacionEl = document.getElementById("metrica-reparacion");
+const metricaSolucionadoEl = document.getElementById("metrica-solucionado");
+const buscarInput = document.getElementById("buscar-codigo-publico");
+const filtroBarrioSelect = document.getElementById("filtro-barrio-publico");
+const btnLimpiarFiltros = document.getElementById("btn-limpiar-filtros-publico");
 const tablaPublicaEl = document.getElementById("tabla-publica");
 const avisoEl = document.getElementById("aviso-dashboard");
+const navEntidades = document.getElementById("nav-entidades");
+
+let todosLosReportes = [];
+
+function obtenerUsuarioSesion() {
+  try {
+    const raw = sessionStorage.getItem("gironUsuario");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function esAdministrador(usuario = obtenerUsuarioSesion()) {
+  return (usuario?.rol || "").toLowerCase() === "admin";
+}
+
+function sincronizarNavegacionAdmin(esAdmin = esAdministrador()) {
+  if (!navEntidades) return;
+  navEntidades.style.display = esAdmin ? "" : "none";
+}
 
 function mostrarAviso(texto, tipo = "ok") {
   if (!avisoEl) {
@@ -76,6 +104,11 @@ function calcularMetricas(reportes) {
     }
   }
 
+  if (metricaRecibidoEl) metricaRecibidoEl.textContent = String(conteo["Recibido"]);
+  if (metricaRevisionEl) metricaRevisionEl.textContent = String(conteo["En revisión"]);
+  if (metricaReparacionEl) metricaReparacionEl.textContent = String(conteo["En reparación"]);
+  if (metricaSolucionadoEl) metricaSolucionadoEl.textContent = String(conteo["Solucionado"]);
+
   if (metricaEl) {
     if (tiemposHoras.length > 0) {
       const promedioHoras =
@@ -92,12 +125,62 @@ function calcularMetricas(reportes) {
   }
 }
 
+function poblarFiltroBarrios(reportes) {
+  if (!filtroBarrioSelect) return;
+
+  const valorPrevio = filtroBarrioSelect.value;
+  const barrios = [
+    ...new Set(
+      (Array.isArray(reportes) ? reportes : [])
+        .map((r) => (r.barrio || "").trim())
+        .filter(Boolean)
+    ),
+  ].sort((a, b) => a.localeCompare(b, "es"));
+
+  filtroBarrioSelect.innerHTML = '<option value="">Todos los barrios</option>';
+  for (const barrio of barrios) {
+    const option = document.createElement("option");
+    option.value = barrio;
+    option.textContent = barrio;
+    if (barrio === valorPrevio) {
+      option.selected = true;
+    }
+    filtroBarrioSelect.appendChild(option);
+  }
+}
+
+function filtrarReportesPublicos() {
+  const termino = (buscarInput?.value || "").trim().toLowerCase();
+  const barrioSel = (filtroBarrioSelect?.value || "").trim();
+
+  return todosLosReportes.filter((rep) => {
+    if (barrioSel && (rep.barrio || "").trim() !== barrioSel) {
+      return false;
+    }
+    if (!termino) return true;
+
+    const codigo = String(rep.codigo_seguimiento || rep.id || "").toLowerCase();
+    const barrio = String(rep.barrio || "").toLowerCase();
+    const categoria = String(rep.categoria || "").toLowerCase();
+    const entidad = String(rep.entidad || "").toLowerCase();
+    const descripcion = String(rep.descripcion || "").toLowerCase();
+
+    return (
+      codigo.includes(termino) ||
+      barrio.includes(termino) ||
+      categoria.includes(termino) ||
+      entidad.includes(termino) ||
+      descripcion.includes(termino)
+    );
+  });
+}
+
 function renderizarTablaPublica(reportes) {
   if (!tablaPublicaEl) return;
 
   if (!Array.isArray(reportes) || reportes.length === 0) {
     tablaPublicaEl.innerHTML =
-      '<tr><td colspan="6">Aún no hay reportes registrados en Girón.</td></tr>';
+      '<tr><td colspan="7">No hay reportes públicos que coincidan con la búsqueda.</td></tr>';
     return;
   }
 
@@ -108,6 +191,9 @@ function renderizarTablaPublica(reportes) {
 
     const tdCodigo = document.createElement("td");
     tdCodigo.textContent = rep.codigo_seguimiento || `#${rep.id}`;
+
+    const tdBarrio = document.createElement("td");
+    tdBarrio.textContent = rep.barrio || "Sin especificar";
 
     const tdCatEnt = document.createElement("td");
     tdCatEnt.textContent = `${rep.categoria || "General"} · ${rep.entidad || "Entidad municipal"}`;
@@ -127,26 +213,44 @@ function renderizarTablaPublica(reportes) {
     const tdApoyos = document.createElement("td");
     tdApoyos.textContent = String(rep.apoyos ?? 0);
 
-    tr.append(tdCodigo, tdCatEnt, tdDesc, tdEstado, tdTiempo, tdApoyos);
+    tr.append(tdCodigo, tdBarrio, tdCatEnt, tdDesc, tdEstado, tdTiempo, tdApoyos);
     tablaPublicaEl.appendChild(tr);
   }
 }
 
+function aplicarFiltrosPublicos() {
+  renderizarTablaPublica(filtrarReportesPublicos());
+}
+
+buscarInput?.addEventListener("input", aplicarFiltrosPublicos);
+filtroBarrioSelect?.addEventListener("change", aplicarFiltrosPublicos);
+
+btnLimpiarFiltros?.addEventListener("click", () => {
+  if (buscarInput) buscarInput.value = "";
+  if (filtroBarrioSelect) filtroBarrioSelect.value = "";
+  aplicarFiltrosPublicos();
+});
+
 async function cargarDashboardPublico() {
+  sincronizarNavegacionAdmin();
+
   try {
     const reportes = await obtenerReportes();
-    calcularMetricas(reportes);
-    renderizarTablaPublica(reportes);
+    todosLosReportes = Array.isArray(reportes) ? reportes : [];
+    calcularMetricas(todosLosReportes);
+    poblarFiltroBarrios(todosLosReportes);
+    aplicarFiltrosPublicos();
   } catch (err) {
     if (metricaEl) {
       metricaEl.innerHTML = "<strong>No disponible</strong>";
     }
     if (tablaPublicaEl) {
       tablaPublicaEl.innerHTML =
-        '<tr><td colspan="6">No se pudieron cargar los reportes públicos.</td></tr>';
+        '<tr><td colspan="7">No se pudieron cargar los reportes públicos.</td></tr>';
     }
     mostrarAviso(`Error al cargar métricas públicas: ${err.message}`, "error");
   }
 }
 
+sincronizarNavegacionAdmin();
 cargarDashboardPublico();

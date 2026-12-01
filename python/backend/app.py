@@ -277,6 +277,9 @@ def crear_reporte():
     if not descripcion:
         return jsonify({"error": "La descripción es obligatoria"}), 400
 
+    barrio_raw = (datos.get("barrio") or "").strip()
+    barrio = barrio_raw[:100] if barrio_raw else None
+
     try:
         categoria_id = int(datos.get("categoria_id", 1))
         lat = float(datos.get("latitud"))
@@ -343,8 +346,8 @@ def crear_reporte():
                 """
                 INSERT INTO reportes (
                     codigo_seguimiento, usuario_id, categoria_id, entidad_id,
-                    reporte_padre_id, descripcion, latitud, longitud, foto_url, estado
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'Recibido')
+                    reporte_padre_id, descripcion, barrio, latitud, longitud, foto_url, estado
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Recibido')
                 """,
                 (
                     codigo,
@@ -353,6 +356,7 @@ def crear_reporte():
                     entidad_id,
                     padre_id,
                     descripcion,
+                    barrio,
                     lat,
                     lng,
                     foto_url,
@@ -370,6 +374,7 @@ def crear_reporte():
         return jsonify({
             "id": nuevo_id,
             "codigo_seguimiento": codigo,
+            "barrio": barrio,
             "agrupado_a_codigo": codigo_padre,
             "estado": "Recibido",
         }), 201
@@ -384,14 +389,16 @@ def crear_reporte():
 
 @app.route("/api/reportes", methods=["GET"])
 def listar_reportes():
-    estado = request.args.get("estado")
-    entidad_id = request.args.get("entidad_id")
+    estado = (request.args.get("estado") or "").strip()
+    entidad_id = (request.args.get("entidad_id") or "").strip()
+    barrio = (request.args.get("barrio") or "").strip()
 
     sql = """
         SELECT
             r.id,
             r.codigo_seguimiento,
             r.descripcion,
+            r.barrio,
             r.latitud,
             r.longitud,
             r.foto_url,
@@ -419,6 +426,10 @@ def listar_reportes():
     if entidad_id:
         sql += " AND r.entidad_id = %s"
         params.append(entidad_id)
+
+    if barrio:
+        sql += " AND LOWER(TRIM(r.barrio)) = LOWER(%s)"
+        params.append(barrio)
 
     sql += " ORDER BY r.creado_en DESC LIMIT 200"
 
@@ -467,8 +478,8 @@ def actualizar_estado_reporte(reporte_id: int):
             if not solicitante:
                 return jsonify({"error": "Debes iniciar sesión para modificar reportes"}), 401
 
-            if solicitante["rol"] not in {"admin", "entidad"}:
-                return jsonify({"error": "Solo un administrador o entidad puede modificar reportes"}), 403
+            if (solicitante.get("rol") or "").lower() != "admin":
+                return jsonify({"error": "Acceso exclusivo para administradores"}), 403
 
             cur.execute(
                 "SELECT id, estado, tiempo_estimado_horas FROM reportes WHERE id = %s",

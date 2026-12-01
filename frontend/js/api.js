@@ -83,7 +83,7 @@ export function verificarDuplicado(latitud, longitud, radioMetros = 20) {
 }
 
 /**
- * Crea un nuevo reporte ciudadano (soporta FormData con foto o payload JSON).
+ * Crea un nuevo reporte ciudadano (soporta FormData con foto y barrio o payload JSON).
  * @param {FormData|Object} payload
  */
 export function crearReporte(payload) {
@@ -97,13 +97,14 @@ export function crearReporte(payload) {
 }
 
 /**
- * Lista reportes con filtros opcionales por estado o entidad.
- * @param {{ estado?: string, entidad_id?: number|string }} [filtros={}]
+ * Lista reportes con filtros opcionales por estado, entidad o barrio.
+ * @param {{ estado?: string, entidad_id?: number|string, barrio?: string }} [filtros={}]
  */
 export function obtenerReportes(filtros = {}) {
   const params = new URLSearchParams();
   if (filtros.estado) params.set("estado", filtros.estado);
   if (filtros.entidad_id) params.set("entidad_id", filtros.entidad_id);
+  if (filtros.barrio) params.set("barrio", filtros.barrio);
 
   const query = params.toString();
   const ruta = query ? `/api/reportes?${query}` : "/api/reportes";
@@ -111,12 +112,19 @@ export function obtenerReportes(filtros = {}) {
 }
 
 /**
- * Actualiza el estado y opcionalmente el tiempo estimado (en horas) de un reporte en MySQL.
+ * Actualiza el estado, opcionalmente el tiempo estimado (en horas)
+ * y la reclasificación de categoría/entidad de un reporte en MySQL.
  * @param {number|string} reporteId
  * @param {"Recibido"|"En revisión"|"En reparación"|"Solucionado"} estado
  * @param {number|null} [tiempoEstimadoHoras=null]
+ * @param {{ categoria_id?: number|null, entidad_id?: number|null }} [clasificacion={}]
  */
-export function actualizarEstadoReporte(reporteId, estado, tiempoEstimadoHoras = null) {
+export function actualizarEstadoReporte(
+  reporteId,
+  estado,
+  tiempoEstimadoHoras = null,
+  clasificacion = {}
+) {
   const headers = {};
   try {
     const raw = sessionStorage.getItem("gironUsuario");
@@ -130,6 +138,12 @@ export function actualizarEstadoReporte(reporteId, estado, tiempoEstimadoHoras =
   const cuerpo = { estado };
   if (tiempoEstimadoHoras !== undefined && tiempoEstimadoHoras !== null) {
     cuerpo.tiempo_estimado_horas = tiempoEstimadoHoras;
+  }
+  if (clasificacion.categoria_id !== undefined && clasificacion.categoria_id !== null) {
+    cuerpo.categoria_id = clasificacion.categoria_id;
+  }
+  if (clasificacion.entidad_id !== undefined && clasificacion.entidad_id !== null) {
+    cuerpo.entidad_id = clasificacion.entidad_id;
   }
 
   return peticionJson(`/api/reportes/${encodeURIComponent(reporteId)}/estado`, {

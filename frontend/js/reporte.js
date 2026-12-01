@@ -10,9 +10,11 @@ const correoInput = document.getElementById("registro-correo");
 const passwordInput = document.getElementById("registro-password");
 const btnAnonimo = document.getElementById("btn-anonimo");
 const formReporte = document.getElementById("form-reporte");
+const inputBarrio = document.getElementById("barrio");
 const inputLat = document.getElementById("latitud");
 const inputLng = document.getElementById("longitud");
 const avisoBox = document.getElementById("aviso-reporte");
+const navEntidades = document.getElementById("nav-entidades");
 
 const LAT_INICIAL = 7.0677;
 const LNG_INICIAL = -73.1706;
@@ -30,9 +32,19 @@ function obtenerUsuarioSesion() {
   }
 }
 
+function esAdministrador(usuario = obtenerUsuarioSesion()) {
+  return (usuario?.rol || "").toLowerCase() === "admin";
+}
+
+function sincronizarNavegacionAdmin(esAdmin = esAdministrador()) {
+  if (!navEntidades) return;
+  navEntidades.style.display = esAdmin ? "" : "none";
+}
+
 function guardarUsuarioSesion(usuario) {
   sessionStorage.setItem("gironUsuario", JSON.stringify(usuario));
   sessionStorage.removeItem("modoReporte");
+  sincronizarNavegacionAdmin();
 }
 
 function mostrarAviso(texto, tipo = "ok") {
@@ -131,7 +143,7 @@ formRegistro?.addEventListener("submit", async (e) => {
           "ok"
         );
         formRegistro.reset();
-        if (sesion.rol === "admin" || sesion.rol === "entidad") {
+        if (sesion.rol === "admin") {
           window.location.href = "./entidades.html";
         }
         return;
@@ -152,6 +164,7 @@ formRegistro?.addEventListener("submit", async (e) => {
 btnAnonimo?.addEventListener("click", () => {
   sessionStorage.setItem("modoReporte", "anonimo");
   sessionStorage.removeItem("gironUsuario");
+  sincronizarNavegacionAdmin(false);
   mostrarAviso(
     "Modo incógnito activado: tu denuncia se registrará sin asociar tu identidad.",
     "ok"
@@ -170,10 +183,21 @@ formReporte?.addEventListener("submit", async (e) => {
     return;
   }
 
+  const barrio = inputBarrio?.value.trim() || "";
+  if (inputBarrio && !barrio) {
+    mostrarAviso("Escribe el barrio o sector donde ocurre el problema.", "error");
+    inputBarrio.focus();
+    return;
+  }
+
   const botonSubmit = formReporte.querySelector('button[type="submit"]');
   if (botonSubmit) botonSubmit.disabled = true;
 
   const formData = new FormData(formReporte);
+  if (barrio) {
+    formData.set("barrio", barrio);
+  }
+
   const esAnonimo = sessionStorage.getItem("modoReporte") === "anonimo";
   const usuario = obtenerUsuarioSesion();
 
@@ -196,6 +220,7 @@ formReporte?.addEventListener("submit", async (e) => {
     mostrarAviso(partes.join(" "), "ok");
     formReporte.reset();
     limpiarUbicacion();
+    sincronizarNavegacionAdmin();
   } catch (err) {
     mostrarAviso(err.message, "error");
   } finally {
@@ -203,4 +228,5 @@ formReporte?.addEventListener("submit", async (e) => {
   }
 });
 
+sincronizarNavegacionAdmin();
 iniciarMapa();

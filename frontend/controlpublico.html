@@ -23,10 +23,10 @@
                 </span>
             </a>
 
-            <nav class="nav-links" aria-label="Navegación principal">
-                <a href="./index.html" class="nav-link">Reportar</a>
-                <a href="./controlpublico.html" class="nav-link active">Control Público</a>
-                <a href="./entidades.html" class="nav-link">Entidades</a>
+           <nav class="nav-links" aria-label="Navegación principal">
+                    <a href="./index.html" class="nav-link">Reportar</a>
+                    <a href="./controlpublico.html" class="nav-link">Control Público</a>
+                    <a href="./entidades.html" class="nav-link" id="nav-entidades" style="display: none;">Entidades</a>
             </nav>
         </div>
     </header>
@@ -41,10 +41,10 @@
         </div>
     </section>
 
-    <main class="main-container">
+    <main class="main-container" style="scroll-margin-top: 5.5rem;">
         <div id="aviso-dashboard" class="mensaje-estado" role="alert"></div>
 
-        <section class="card">
+        <section class="card" style="scroll-margin-top: 5.5rem;">
             <div class="card-header">
                 <span class="card-icon card-icon-verde" aria-hidden="true">
                     <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
@@ -56,10 +56,30 @@
                     <p id="resumen-estados" class="card-subtitle">Indicador general de atención de reportes en Girón (solo consulta)</p>
                 </div>
             </div>
-            <p id="metrica-promedio"><strong>Cargando métricas...</strong></p>
+
+            <p id="metrica-promedio" style="margin-bottom: 1rem;"><strong>Cargando métricas...</strong></p>
+
+            <div id="bloques-metricas-estado" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem;">
+                <div class="card" style="padding: 0.85rem 1rem;">
+                    <span class="badge">Recibido</span>
+                    <p id="metrica-recibido" style="margin: 0.45rem 0 0; font-size: 1.35rem; font-weight: 700;">0</p>
+                </div>
+                <div class="card" style="padding: 0.85rem 1rem;">
+                    <span class="badge revision">En revisión</span>
+                    <p id="metrica-revision" style="margin: 0.45rem 0 0; font-size: 1.35rem; font-weight: 700;">0</p>
+                </div>
+                <div class="card" style="padding: 0.85rem 1rem;">
+                    <span class="badge reparacion">En reparación</span>
+                    <p id="metrica-reparacion" style="margin: 0.45rem 0 0; font-size: 1.35rem; font-weight: 700;">0</p>
+                </div>
+                <div class="card" style="padding: 0.85rem 1rem;">
+                    <span class="badge solucionado">Solucionado</span>
+                    <p id="metrica-solucionado" style="margin: 0.45rem 0 0; font-size: 1.35rem; font-weight: 700;">0</p>
+                </div>
+            </div>
         </section>
 
-        <section class="card" style="margin-top: 1.25rem;">
+        <section class="card" style="margin-top: 1.25rem; scroll-margin-top: 5.5rem;">
             <div class="card-header">
                 <span class="card-icon" aria-hidden="true">
                     <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
@@ -69,7 +89,32 @@
                 </span>
                 <div>
                     <h2>Seguimiento Público de Emergencias</h2>
-                    <p class="card-subtitle">Vista pública de solo lectura con códigos <code>GIR-</code>, estado y tiempo estimado</p>
+                    <p class="card-subtitle">Vista pública de solo lectura con códigos <code>GIR-</code>, barrio, estado y tiempo estimado</p>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; align-items: end;">
+                <div class="campo" style="margin-bottom: 0;">
+                    <label for="buscar-codigo-publico">Buscar por código GIR- o texto:</label>
+                    <input
+                        type="search"
+                        id="buscar-codigo-publico"
+                        placeholder="Ej. GIR-622913, El Poblado..."
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="campo" style="margin-bottom: 0;">
+                    <label for="filtro-barrio-publico">Filtrar por barrio / sector:</label>
+                    <select id="filtro-barrio-publico">
+                        <option value="">Todos los barrios</option>
+                    </select>
+                </div>
+
+                <div>
+                    <button type="button" id="btn-limpiar-filtros-publico" class="btn btn-secondary">
+                        Limpiar búsqueda
+                    </button>
                 </div>
             </div>
 
@@ -78,6 +123,7 @@
                     <thead>
                         <tr>
                             <th>Código</th>
+                            <th>Barrio</th>
                             <th>Categoría / Entidad</th>
                             <th>Descripción</th>
                             <th>Estado</th>
@@ -87,7 +133,7 @@
                     </thead>
                     <tbody id="tabla-publica">
                         <tr>
-                            <td colspan="6">Cargando reportes públicos...</td>
+                            <td colspan="7">Cargando reportes públicos...</td>
                         </tr>
                     </tbody>
                 </table>
