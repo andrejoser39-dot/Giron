@@ -1,174 +1,558 @@
 /* ==========================================================================
-   1. VARIABLES Y CONFIGURACIÓN GENERAL
+   1. VARIABLES Y CONFIGURACIÓN GENERAL — GIRON
    ========================================================================== */
 :root {
-    --primary: #1e3a8a;       /* Azul institucional */
-    --primary-light: #3b82f6; /* Azul brillante para interacción */
-    --success: #10b981;       /* Verde para solucionado / botones */
-    --warning: #f59e0b;       /* Amarillo para en revisión */
-    --danger: #ef4444;        /* Rojo para alertas */
-    --background: #f8fafc;    /* Gris muy claro para el fondo */
-    --text: #1e293b;          /* Gris oscuro para el texto (mejor que negro puro) */
-    --card-bg: #ffffff;       /* Blanco para los contenedores */
-    --radius: 12px;           /* Curvatura moderna para bordes */
-    --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --primary: #143d6b;          /* Azul colonial institucional */
+    --primary-light: #1d5ca1;    /* Azul brillante para interacción */
+    --primary-soft: #e9f1fa;     /* Fondo suave azul */
+    --success: #1d6b52;          /* Verde patrimonio / solucionado */
+    --success-soft: #e6f4ef;     /* Fondo suave verde */
+    --warning: #b85d19;          /* Ámbar para revisión / alertas */
+    --warning-soft: #fdf1e6;     /* Fondo suave ámbar */
+    --danger: #b42318;           /* Rojo para errores */
+    --danger-soft: #fef3f2;      /* Fondo suave rojo */
+    --background: #f3f6f9;       /* Fondo general cálido y limpio */
+    --surface: #ffffff;          /* Superficie de tarjetas y paneles */
+    --text: #18222f;             /* Texto principal */
+    --text-muted: #556578;       /* Texto secundario */
+    --border: #dbe3ec;           /* Bordes sutiles */
+    --radius: 14px;              /* Radio principal */
+    --radius-sm: 10px;           /* Radio en inputs y botones */
+    --shadow-sm: 0 2px 8px rgba(20, 61, 107, 0.06);
+    --shadow-md: 0 10px 28px rgba(20, 61, 107, 0.08);
 }
 
-* {
+*,
+*::before,
+*::after {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
 body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
     background-color: var(--background);
+    background-image:
+        radial-gradient(circle at 12% 0%, rgba(29, 92, 161, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 8%, rgba(29, 107, 82, 0.08), transparent 40%);
     color: var(--text);
-    line-height: 1.6;
-    padding: 20px;
-}
-
-/* ==========================================================================
-   2. CONTENEDORES Y TARJETAS (ESTRUCTURA AMIGABLE)
-   ========================================================================== */
-section {
-    background: var(--card-bg);
-    max-width: 650px;
-    margin: 30px auto;
-    padding: 30px;
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-}
-
-h2 {
-    color: var(--primary);
-    margin-bottom: 20px;
-    font-size: 1.5rem;
-    font-weight: 700;
-    border-bottom: 2px solid #e2e8f0;
-    padding-bottom: 10px;
-}
-
-/* ==========================================================================
-   3. FORMULARIOS E INPUTS INTUITIVOS
-   ========================================================================== */
-form {
+    line-height: 1.55;
+    min-height: 100vh;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+}
+
+/* ==========================================================================
+   2. ENCABEZADO, NAVEGACIÓN Y PORTADA TERRITORIAL
+   ========================================================================== */
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 500;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 0.75rem 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: var(--primary);
+}
+
+.brand-emblem {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.brand-text strong {
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+}
+
+.brand-text small {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+}
+
+.nav-link {
+    text-decoration: none;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.nav-link:hover {
+    background-color: var(--primary-soft);
+    color: var(--primary);
+}
+
+.nav-link.active {
+    background-color: var(--primary);
+    color: #ffffff;
+}
+
+.hero {
+    background: linear-gradient(125deg, #102e52 0%, #17497e 58%, #1a624c 100%);
+    color: #ffffff;
+    padding: 2.25rem 1.25rem 2.5rem;
+    border-bottom: 4px solid var(--success);
+}
+
+.hero-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 1.75rem;
+    align-items: center;
+}
+
+.hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    padding: 0.32rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 0.85rem;
+}
+
+.hero h1 {
+    font-size: clamp(1.5rem, 2.8vw, 2.15rem);
+    line-height: 1.2;
+    font-weight: 700;
+    margin-bottom: 0.65rem;
+}
+
+.hero p {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.96rem;
+    max-width: 58ch;
+}
+
+.emblem-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.15rem;
+}
+
+.emblem-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.hero-steps {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.step-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.step-num {
+    flex: 0 0 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #ffffff;
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 0.82rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.1rem;
+}
+
+.step-item strong {
+    display: block;
+    font-size: 0.88rem;
+}
+
+.step-item p {
+    font-size: 0.8rem;
+    color: rgba(255, 255, 255, 0.84);
+}
+
+/* ==========================================================================
+   3. CONTENEDORES, TARJETAS Y AVISOS
+   ========================================================================== */
+.main-container {
+    flex: 1;
+    width: 100%;
+    max-width: 1140px;
+    margin: -1.15rem auto 2.5rem;
+    padding: 0 1.25rem;
+}
+
+.mensaje-estado {
+    display: none;
+    margin-bottom: 1.1rem;
+    padding: 0.9rem 1.1rem;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-size: 0.92rem;
+    box-shadow: var(--shadow-sm);
+}
+
+.mensaje-estado.visible {
+    display: block;
+}
+
+.mensaje-estado.ok {
+    background-color: var(--success-soft);
+    color: var(--success);
+    border: 1px solid #9fd3c1;
+}
+
+.mensaje-estado.error {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid #f5c2be;
+}
+
+.portal-grid {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.card,
+section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-md);
+}
+
+.card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.card-icon {
+    flex: 0 0 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    background: var(--primary-soft);
+    color: var(--primary-light);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-icon-verde {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.card-header h2,
+h2 {
+    color: var(--primary);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.card-subtitle {
+    margin-top: 0.2rem;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+}
+
+/* ==========================================================================
+   4. FORMULARIOS, CONTROLES Y BOTONES
+   ========================================================================== */
+form,
+.stack-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.95rem;
+}
+
+.campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+label {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text);
 }
 
 input[type="email"],
 input[type="password"],
-textarea,
-select {
+input[type="text"],
+input[type="search"],
+select,
+textarea {
     width: 100%;
-    padding: 12px 16px;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    font-size: 1rem;
-    transition: all 0.3s ease;
-    background-color: #fcffff;
+    padding: 0.68rem 0.85rem;
+    font-family: inherit;
+    font-size: 0.92rem;
+    color: var(--text);
+    background: #fbfcfd;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
-/* Efecto amigable cuando el usuario hace clic para escribir */
-input:focus, textarea:focus, select:focus {
+input:focus,
+select:focus,
+textarea:focus {
     outline: none;
+    background: #ffffff;
     border-color: var(--primary-light);
-    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+    box-shadow: 0 0 0 3px rgba(29, 92, 161, 0.14);
 }
 
 textarea {
+    min-height: 92px;
     resize: vertical;
-    min-height: 100px;
 }
 
-/* Estilizar el botón de subir archivos */
 input[type="file"] {
-    padding: 10px;
-    background: #f1f5f9;
-    border-radius: 8px;
-    border: 2px dashed #cbd5e1;
+    padding: 0.55rem;
+    font-size: 0.85rem;
+    background: #f8fafc;
+    border: 1px dashed #b9c7d8;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 }
 
-/* ==========================================================================
-   4. BOTONES LLEMATIVOS Y ACCESIBLES
-   ========================================================================== */
-button, .btn {
-    padding: 12px 24px;
-    font-size: 1rem;
+.divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 1rem 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.divider::before,
+.divider::after {
+    content: "";
+    flex: 1;
+    border-bottom: 1px solid var(--border);
+}
+
+.divider span {
+    padding: 0 0.65rem;
+}
+
+button,
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.72rem 1.1rem;
+    font-family: inherit;
+    font-size: 0.92rem;
     font-weight: 600;
-    color: #white;
-    background-color: var(--primary);
-    color: white;
-    border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
     cursor: pointer;
-    transition: background-color 0.2s ease, transform 0.1s ease;
+    transition: transform 0.12s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-button:hover {
+button:active:not(:disabled),
+.btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+button:disabled,
+.btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.btn-primary,
+button[type="submit"] {
+    background-color: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+    box-shadow: 0 4px 12px rgba(20, 61, 107, 0.18);
+}
+
+.btn-primary:hover:not(:disabled),
+button[type="submit"]:hover:not(:disabled) {
     background-color: var(--primary-light);
+    border-color: var(--primary-light);
 }
 
-button:active {
-    transform: scale(0.98);
-}
-
-/* Botón secundario (Ej: Continuar como anónimo) */
+.btn-secondary,
 #btn-anonimo {
-    background-color: transparent;
-    color: var(--primary-light);
-    border: 2px solid var(--primary-light);
-    margin-top: 10px;
+    width: 100%;
+    background-color: var(--success-soft);
+    color: var(--success);
+    border-color: #9fd3c1;
 }
 
-#btn-anonimo:hover {
-    background-color: rgba(59, 130, 246, 0.05);
+.btn-secondary:hover:not(:disabled),
+#btn-anonimo:hover:not(:disabled) {
+    background-color: #d4ece4;
+}
+
+.btn-block {
+    width: 100%;
+    margin-top: 0.25rem;
+    background-color: var(--success);
+    border-color: var(--success);
+    box-shadow: 0 4px 12px rgba(29, 107, 82, 0.2);
+}
+
+.btn-block:hover:not(:disabled) {
+    background-color: #165440;
+    border-color: #165440;
 }
 
 /* ==========================================================================
-   5. COMPONENTES ESPECIALES (MAPA Y TABLAS)
+   5. MAPA, TABLAS Y ESTADOS (ENTIDADES / CONTROL PÚBLICO)
    ========================================================================== */
-#mapa {
+#mapa,
+.mapa-box {
     border-radius: var(--radius);
-    border: 2px solid #e2e8f0;
+    border: 1px solid var(--border);
     overflow: hidden;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+    box-shadow: var(--shadow-sm);
+    z-index: 1;
 }
 
-/* Tabla de la alcaldía/entidades */
 table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 15px;
+    margin-top: 0.75rem;
 }
 
-th, td {
-    padding: 14px;
+th,
+td {
+    padding: 0.85rem 0.75rem;
     text-align: left;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
 }
 
 th {
-    background-color: #f1f5f9;
+    background-color: var(--primary-soft);
     color: var(--primary);
-    font-weight: 600;
+    font-weight: 700;
 }
 
-tr:hover {
+tr:hover td {
     background-color: #f8fafc;
 }
 
-/* Etiquetas de estado (Badges) */
 .badge {
-    padding: 6px 12px;
-    border-radius: 50px;
-    font-size: 0.85rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
     font-weight: 600;
     display: inline-block;
-    background-color: #e2e8f0;
+    background-color: var(--primary-soft);
+    color: var(--primary);
 }
-.badge.revisión { background-color: #fef3c7; color: #d97706; }
-.badge.solucionado { background-color: #d1fae5; color: #059669; }
+
+.badge.revision,
+.badge.revisión {
+    background-color: var(--warning-soft);
+    color: var(--warning);
+}
+
+.badge.reparacion,
+.badge.reparación {
+    background-color: var(--primary-soft);
+    color: var(--primary-light);
+}
+
+.badge.solucionado {
+    background-color: var(--success-soft);
+    color: var(--success);
+}
+
+/* ==========================================================================
+   6. PIE DE PÁGINA Y RESPONSIVO
+   ========================================================================== */
+.footer {
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.82rem;
+}
+
+.footer-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 1rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+    .hero-inner,
+    .portal-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .main-container {
+        margin-top: 1rem;
+    }
+}

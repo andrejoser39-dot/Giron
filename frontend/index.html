@@ -5,47 +5,196 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
     <link rel="stylesheet" href="./assets/stilo.css">
-    <title>Portal del Ciudadano</title>
+    <title>GIRON — Portal del Ciudadano</title>
 </head>
 <body>
 
-    <div id="aviso-reporte" class="mensaje-estado" role="alert"></div>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="./index.html" class="brand" aria-label="Inicio GIRON Portal del Ciudadano">
+                <span class="brand-emblem" aria-hidden="true">
+                    <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+                        <rect x="2" y="2" width="32" height="32" rx="10" fill="currentColor" fill-opacity="0.14" />
+                        <path d="M18 8C13.858 8 10.5 11.358 10.5 15.5C10.5 21.125 18 28 18 28C18 28 25.5 21.125 25.5 15.5C25.5 11.358 22.142 8 18 8Z" stroke="currentColor" stroke-width="2.2" />
+                        <circle cx="18" cy="15.5" r="2.8" fill="currentColor" />
+                    </svg>
+                </span>
+                <span class="brand-text">
+                    <strong>GIRON</strong>
+                    <small>Reporte Ciudadano · Santander</small>
+                </span>
+            </a>
 
-    <section id="registro-seccion">
-        <h2>Registro de Usuario</h2>
-        <form id="form-registro">
-            <input type="email" id="registro-correo" name="correo" placeholder="Correo electrónico" required>
-            <input type="password" id="registro-password" name="password" placeholder="Contraseña" required>
-            <button type="submit">Registrarse</button>
-        </form>
-        <button type="button" id="btn-anonimo">Continuar de forma Anónima</button>
+            <nav class="nav-links" aria-label="Navegación principal">
+                <a href="./index.html" class="nav-link active">Reportar</a>
+                <a href="./controlpublico.html" class="nav-link">Control Público</a>
+                <a href="./entidades.html" class="nav-link">Entidades</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="hero-inner">
+            <div class="hero-copy">
+                <span class="hero-badge">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                        <path d="M2 10.5C4.2 8.2 6.2 8.2 8 10.5C9.8 12.8 11.8 12.8 14 10.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        <path d="M4 6.5L8 3L12 6.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    Villa de los Caballeros · Infraestructura Urbana
+                </span>
+                <h1>Tu reporte ayuda a cuidar las calles y barrios de Girón</h1>
+                <p>
+                    Ubica el problema en el mapa, adjunta evidencia si la tienes y recibe un código de seguimiento
+                    para consultar su avance con la entidad responsable.
+                </p>
+
+                <div class="emblem-strip" aria-label="Áreas de atención">
+                    <span class="emblem-pill">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                            <path d="M4 2L2.5 14M12 2L13.5 14M8 3V5.5M8 7.5V10M8 12V14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                        </svg>
+                        Malla vial
+                    </span>
+                    <span class="emblem-pill">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                            <path d="M8 2.5V4.5M4.5 6L6 7.5M11.5 6L10 7.5M5.5 11.5H10.5M6.5 13.5H9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                            <circle cx="8" cy="8.5" r="2.3" stroke="currentColor" stroke-width="1.6" />
+                        </svg>
+                        Alumbrado
+                    </span>
+                    <span class="emblem-pill">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                            <path d="M8 2.5C8 2.5 4 7.2 4 10.2C4 12.409 5.791 14 8 14C10.209 14 12 12.409 12 10.2C12 7.2 8 2.5 8 2.5Z" stroke="currentColor" stroke-width="1.6" />
+                        </svg>
+                        Alcantarillado
+                    </span>
+                    <span class="emblem-pill">
+                        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+                            <path d="M8 2L4 9.5H12L8 2ZM8 9.5V14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        Espacio público
+                    </span>
+                </div>
+            </div>
+
+            <aside class="hero-steps" aria-label="Cómo funciona">
+                <div class="step-item">
+                    <span class="step-num">1</span>
+                    <div>
+                        <strong>Identifica o entra anónimo</strong>
+                        <p>Registra tu correo o usa el modo anónimo en un clic.</p>
+                    </div>
+                </div>
+                <div class="step-item">
+                    <span class="step-num">2</span>
+                    <div>
+                        <strong>Marca el punto en Girón</strong>
+                        <p>Haz clic en el mapa; detectamos si ya hay un reporte cercano.</p>
+                    </div>
+                </div>
+                <div class="step-item">
+                    <span class="step-num">3</span>
+                    <div>
+                        <strong>Guarda tu código GIR-</strong>
+                        <p>Úsalo luego para revisar si pasó a revisión o reparación.</p>
+                    </div>
+                </div>
+            </aside>
+        </div>
     </section>
 
-    <section id="reporte-seccion">
-        <h2>Reportar un Problema</h2>
-        <form id="form-reporte">
-            <label for="categoria_id">Categoría:</label>
-            <select id="categoria_id" name="categoria_id" required>
-                <option value="1">Malla vial / Huecos</option>
-                <option value="2">Alumbrado público</option>
-                <option value="3">Alcantarillado / Inundaciones</option>
-                <option value="4">Espacio público / Residuos</option>
-            </select>
+    <main class="main-container">
+        <div id="aviso-reporte" class="mensaje-estado" role="alert"></div>
 
-            <label for="descripcion">Descripción:</label>
-            <textarea id="descripcion" name="descripcion" placeholder="Describe el problema aquí..." required></textarea>
+        <div class="portal-grid">
+            <section id="registro-seccion" class="card">
+                <div class="card-header">
+                    <span class="card-icon" aria-hidden="true">
+                        <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                            <circle cx="10" cy="6.5" r="3" stroke="currentColor" stroke-width="1.7" />
+                            <path d="M4 16.5C4 13.739 6.686 11.5 10 11.5C13.314 11.5 16 13.739 16 16.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2>Registro de Usuario</h2>
+                        <p class="card-subtitle">Asocia tus reportes a una cuenta o continúa sin datos personales.</p>
+                    </div>
+                </div>
 
-            <label for="foto-problema">Evidencia fotográfica:</label>
-            <input type="file" id="foto-problema" name="foto" accept="image/png,image/jpeg,image/webp">
+                <form id="form-registro" class="stack-form">
+                    <div class="campo">
+                        <label for="registro-correo">Correo electrónico</label>
+                        <input type="email" id="registro-correo" name="correo" placeholder="ciudadano@correo.com" required>
+                    </div>
+                    <div class="campo">
+                        <label for="registro-password">Contraseña</label>
+                        <input type="password" id="registro-password" name="password" placeholder="Mínimo 6 caracteres" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Registrarse</button>
+                </form>
 
-            <label>Selecciona la ubicación en el mapa:</label>
-            <div id="mapa" style="height: 320px; width: 100%;"></div>
-            <input type="hidden" id="latitud" name="latitud">
-            <input type="hidden" id="longitud" name="longitud">
+                <div class="divider"><span>o</span></div>
 
-            <button type="submit">Enviar Reporte</button>
-        </form>
-    </section>
+                <button type="button" id="btn-anonimo" class="btn btn-secondary">
+                    Continuar de forma Anónima
+                </button>
+            </section>
+
+            <section id="reporte-seccion" class="card">
+                <div class="card-header">
+                    <span class="card-icon card-icon-verde" aria-hidden="true">
+                        <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+                            <path d="M10 2.5L2.5 16.5H17.5L10 2.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+                            <path d="M10 7.5V11M10 13.8V14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2>Reportar un Problema</h2>
+                        <p class="card-subtitle">Completa los detalles y haz clic sobre el mapa para fijar las coordenadas.</p>
+                    </div>
+                </div>
+
+                <form id="form-reporte" class="stack-form">
+                    <div class="campo">
+                        <label for="categoria_id">Categoría:</label>
+                        <select id="categoria_id" name="categoria_id" required>
+                            <option value="1">Malla vial / Huecos</option>
+                            <option value="2">Alumbrado público</option>
+                            <option value="3">Alcantarillado / Inundaciones</option>
+                            <option value="4">Espacio público / Residuos</option>
+                        </select>
+                    </div>
+
+                    <div class="campo">
+                        <label for="descripcion">Descripción:</label>
+                        <textarea id="descripcion" name="descripcion" placeholder="Describe el problema aquí (referencia de calle, barrio o gravedad)..." required></textarea>
+                    </div>
+
+                    <div class="campo">
+                        <label for="foto-problema">Evidencia fotográfica:</label>
+                        <input type="file" id="foto-problema" name="foto" accept="image/png,image/jpeg,image/webp">
+                    </div>
+
+                    <div class="campo">
+                        <label>Selecciona la ubicación en el mapa:</label>
+                        <div id="mapa" class="mapa-box" style="height: 320px; width: 100%;"></div>
+                        <input type="hidden" id="latitud" name="latitud">
+                        <input type="hidden" id="longitud" name="longitud">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">Enviar Reporte</button>
+                </form>
+            </section>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <span>GIRON · Iniciativa de participación y seguimiento urbano</span>
+            <span>Datos geográficos &copy; OpenStreetMap</span>
+        </div>
+    </footer>
 
     <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
     <script type="module" src="./js/reporte.js"></script>
