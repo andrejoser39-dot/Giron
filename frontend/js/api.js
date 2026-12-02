@@ -9,6 +9,19 @@ function resolverApiBaseUrl() {
 
 export const API_BASE_URL = resolverApiBaseUrl();
 
+function obtenerCabecerasAuth() {
+  const headers = {};
+  try {
+    const raw = sessionStorage.getItem("gironUsuario");
+    const usuario = raw ? JSON.parse(raw) : null;
+    if (usuario?.id) headers["X-User-Id"] = String(usuario.id);
+    if (usuario?.email) headers["X-User-Email"] = String(usuario.email);
+  } catch (_) {
+    // Ignorar errores de lectura de sessionStorage
+  }
+  return headers;
+}
+
 async function peticionJson(ruta, opciones = {}) {
   const url = `${API_BASE_URL}${ruta}`;
   const headers = {
@@ -66,24 +79,35 @@ export function verificarSalud() {
 }
 
 /**
- * Verifica si existen reportes activos cercanos a las coordenadas dadas.
+ * Verifica si existen reportes activos cercanos de la misma categoría.
  * @param {number} latitud
  * @param {number} longitud
- * @param {number} [radioMetros=20]
+ * @param {number} [radioMetros=12]
+ * @param {number|string|null} [categoriaId=null]
  */
-export function verificarDuplicado(latitud, longitud, radioMetros = 20) {
+export function verificarDuplicado(
+  latitud,
+  longitud,
+  radioMetros = 12,
+  categoriaId = null
+) {
+  const cuerpo = {
+    latitud: Number(latitud),
+    longitud: Number(longitud),
+    radio_metros: Number(radioMetros),
+  };
+  if (categoriaId !== undefined && categoriaId !== null && categoriaId !== "") {
+    cuerpo.categoria_id = Number(categoriaId);
+  }
+
   return peticionJson("/verificar-duplicado", {
     method: "POST",
-    body: JSON.stringify({
-      latitud: Number(latitud),
-      longitud: Number(longitud),
-      radio_metros: Number(radioMetros),
-    }),
+    body: JSON.stringify(cuerpo),
   });
 }
 
 /**
- * Crea un nuevo reporte ciudadano (soporta FormData con foto y barrio o payload JSON).
+ * Crea un nuevo reporte ciudadano o suma como damnificado a una emergencia existente.
  * @param {FormData|Object} payload
  */
 export function crearReporte(payload) {
@@ -97,18 +121,55 @@ export function crearReporte(payload) {
 }
 
 /**
- * Lista reportes con filtros opcionales por estado, entidad o barrio.
- * @param {{ estado?: string, entidad_id?: number|string, barrio?: string }} [filtros={}]
+ * Lista reportes con filtros opcionales por estado, entidad, barrio, validación o archivado.
+ * @param {{
+ *   estado?: string,
+ *   entidad_id?: number|string,
+ *   barrio?: string,
+ *   solo_validados?: boolean,
+ *   archivado?: boolean,
+ *   incluir_archivados?: boolean
+ * }} [filtros={}]
  */
 export function obtenerReportes(filtros = {}) {
   const params = new URLSearchParams();
   if (filtros.estado) params.set("estado", filtros.estado);
   if (filtros.entidad_id) params.set("entidad_id", filtros.entidad_id);
   if (filtros.barrio) params.set("barrio", filtros.barrio);
+  if (filtros.solo_validados) params.set("solo_validados", "true");
+  if (filtros.archivado !== undefined) {
+    params.set("archivado", filtros.archivado ? "true" : "false");
+  }
+  if (filtros.incluir_archivados) params.set("incluir_archivados", "true");
 
   const query = params.toString();
   const ruta = query ? `/api/reportes?${query}` : "/api/reportes";
-  return peticionJson(ruta, { method: "GET" });
+  return peticionJson(ruta, {
+    method: "GET",
+    headers: obtenerCabecerasAuth(),
+  });
+}
+
+/**
+ * Marca un reporte como validado por el administrador para hacerlo público.
+ * @param {number|string} reporteId
+ */
+export function validarReporte(reporteId) {
+  return peticionJson(`/api/reportes/${encodeURIComponent(reporteId)}/validar`, {
+    method: "PATCH",
+    headers: obtenerCabecerasAuth(),
+  });
+}
+
+/**
+ * Archiva un reporte en estado Solucionado para sacarlo de la bandeja activa.
+ * @param {number|string} reporteId
+ */
+export function archivarReporte(reporteId) {
+  return peticionJson(`/api/reportes/${encodeURIComponent(reporteId)}/archivar`, {
+    method: "PATCH",
+    headers: obtenerCabecerasAuth(),
+  });
 }
 
 /**
@@ -125,16 +186,6 @@ export function actualizarEstadoReporte(
   tiempoEstimadoHoras = null,
   clasificacion = {}
 ) {
-  const headers = {};
-  try {
-    const raw = sessionStorage.getItem("gironUsuario");
-    const usuario = raw ? JSON.parse(raw) : null;
-    if (usuario?.id) headers["X-User-Id"] = String(usuario.id);
-    if (usuario?.email) headers["X-User-Email"] = String(usuario.email);
-  } catch (_) {
-    // Ignorar errores de lectura de sessionStorage
-  }
-
   const cuerpo = { estado };
   if (tiempoEstimadoHoras !== undefined && tiempoEstimadoHoras !== null) {
     cuerpo.tiempo_estimado_horas = tiempoEstimadoHoras;
@@ -148,7 +199,7 @@ export function actualizarEstadoReporte(
 
   return peticionJson(`/api/reportes/${encodeURIComponent(reporteId)}/estado`, {
     method: "PATCH",
-    headers,
+    headers: obtenerCabecerasAuth(),
     body: JSON.stringify(cuerpo),
   });
 }
@@ -190,5 +241,16 @@ export function iniciarSesion(credenciales) {
       email: credenciales.email,
       password: credenciales.password,
     }),
+  });
+}
+
+/**
+ * Elimina definitivamente un reporte en MySQL (solo administrador).
+ * @param {number|string} reporteId
+ */
+export function eliminarReporte(reporteId) {
+  return peticionJson(`/api/reportes/${encodeURIComponent(reporteId)}`, {
+    method: "DELETE",
+    headers: obtenerCabecerasAuth(),
   });
 }

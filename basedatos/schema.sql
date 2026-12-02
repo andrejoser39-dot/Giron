@@ -41,11 +41,16 @@ CREATE TABLE IF NOT EXISTS reportes (
     entidad_id INT UNSIGNED NOT NULL,
     reporte_padre_id INT UNSIGNED NULL,
     apoyos INT UNSIGNED NOT NULL DEFAULT 1,
+    afectados INT UNSIGNED NOT NULL DEFAULT 1,
     descripcion TEXT NOT NULL,
+    barrio VARCHAR(100) NULL DEFAULT NULL,
     latitud DECIMAL(10, 8) NOT NULL,
     longitud DECIMAL(11, 8) NOT NULL,
     foto_url VARCHAR(255) NULL,
     estado ENUM('Recibido', 'En revisión', 'En reparación', 'Solucionado') NOT NULL DEFAULT 'Recibido',
+    validado BOOLEAN NOT NULL DEFAULT FALSE,
+    archivado BOOLEAN NOT NULL DEFAULT FALSE,
+    archivado_en DATETIME NULL DEFAULT NULL,
     tiempo_estimado_horas INT UNSIGNED NULL DEFAULT NULL,
     creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -68,7 +73,27 @@ CREATE TABLE IF NOT EXISTS reportes (
         ON DELETE SET NULL,
     INDEX idx_reportes_estado (estado),
     INDEX idx_reportes_coords (latitud, longitud),
-    INDEX idx_reportes_entidad (entidad_id)
+    INDEX idx_reportes_entidad (entidad_id),
+    INDEX idx_reportes_publico (validado, archivado, estado)
+) ENGINE=InnoDB;
+
+-- 5. Participación ciudadana como damnificados / afectados por emergencia
+CREATE TABLE IF NOT EXISTS reporte_afectados (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    reporte_id INT UNSIGNED NOT NULL,
+    usuario_id INT UNSIGNED NULL,
+    es_anonimo BOOLEAN NOT NULL DEFAULT FALSE,
+    creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_afectados_reporte
+        FOREIGN KEY (reporte_id) REFERENCES reportes(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_afectados_usuario
+        FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    UNIQUE KEY uq_reporte_usuario (reporte_id, usuario_id),
+    INDEX idx_afectados_reporte (reporte_id)
 ) ENGINE=InnoDB;
 
 -- Datos iniciales mínimos para probar sin empezar en blanco

@@ -221,25 +221,37 @@ def verificar_duplicado():
     except (TypeError, ValueError):
         return jsonify({"error": "Latitud y longitud válidas son obligatorias"}), 400
 
-    radio_metros = float(data.get("radio_metros", 20.0))
-    # Prefiltro aproximado por caja geográfica (~0.0003 grados ~ 33 metros)
-    delta = max(radio_metros / 111000.0 * 1.5, 0.0003)
+    radio_metros = float(data.get("radio_metros", 12.0))
+    categoria_raw = data.get("categoria_id")
+    categoria_id = None
+    if categoria_raw is not None and str(categoria_raw).strip() != "":
+        try:
+            categoria_id = int(categoria_raw)
+        except (TypeError, ValueError):
+            categoria_id = None
+
+    delta = max(radio_metros / 111000.0 * 1.5, 0.0002)
+
+    sql = """
+        SELECT id, codigo_seguimiento, descripcion, categoria_id, latitud, longitud, afectados, estado
+        FROM reportes
+        WHERE estado != 'Solucionado'
+          AND archivado = 0
+          AND reporte_padre_id IS NULL
+          AND latitud BETWEEN %s AND %s
+          AND longitud BETWEEN %s AND %s
+    """
+    params = [lat - delta, lat + delta, lng - delta, lng + delta]
+
+    if categoria_id is not None:
+        sql += " AND categoria_id = %s"
+        params.append(categoria_id)
 
     conn = None
     try:
         conn = obtener_conexion()
         with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT id, codigo_seguimiento, descripcion, latitud, longitud, apoyos, estado
-                FROM reportes
-                WHERE estado != 'Solucionado'
-                  AND reporte_padre_id IS NULL
-                  AND latitud BETWEEN %s AND %s
-                  AND longitud BETWEEN %s AND %s
-                """,
-                (lat - delta, lat + delta, lng - delta, lng + delta),
-            )
+            cur.execute(sql, params)
             candidatos = cur.fetchall()
 
         cercanos = []
@@ -256,10 +268,12 @@ def verificar_duplicado():
                 "es_duplicado": True,
                 "reporte_id": principal["id"],
                 "codigo_seguimiento": principal["codigo_seguimiento"],
+                "afectados": principal["afectados"],
                 "distancia_metros": principal["distancia_metros"],
                 "mensaje": (
-                    f"Ya existe un reporte activo a {principal['distancia_metros']} m "
-                    f"(código {principal['codigo_seguimiento']})."
+                    f"Ya existe una emergencia activa de esta categoría a {principal['distancia_metros']} m "
+                    f"(código {principal['codigo_seguimiento']}, {principal['afectados']} afectados). "
+                    f"Al enviar te sumarás como damnificado."
                 ),
             }), 200
 
@@ -298,15 +312,8 @@ def crear_reporte():
         except ValueError:
             usuario_id = None
 
-    foto_url = None
-    archivo_foto = request.files.get("foto")
-    if archivo_foto and archivo_foto.filename:
-        if not extension_permitida(archivo_foto.filename):
-            return jsonify({"error": "Formato de imagen no permitido (usa png, jpg, jpeg o webp)"}), 400
-        ext = archivo_foto.filename.rsplit(".", 1)[1].lower()
-        nombre_seguro = secure_filename(f"{secrets.token_hex(8)}.{ext}")
-        archivo_foto.save(UPLOAD_FOLDER / nombre_seguro)
-        foto_url = f"/uploads/{nombre_seguro}"
+    radio_afectacion_metros = 12.0
+    delta = 0.0002
 
     conn = None
     try:
@@ -319,42 +326,101 @@ def crear_reporte():
 
             entidad_id = cat["entidad_id"]
 
-            # Buscar si hay un reporte padre activo cercano (< 20 m) en la misma categoría
-            delta = 0.0003
+            # Solo sumar como afectado si existe emergencia activa no archivada cercana (< 12 m)
+            # de la MISMA categoría, para no fusionar problemas distintos en la misma cuadra.
             cur.execute(
                 """
-                SELECT id, codigo_seguimiento, latitud, longitud
+                SELECT id, codigo_seguimiento, barrio, estado, validado, afectados, latitud, longitud
                 FROM reportes
                 WHERE estado != 'Solucionado'
+                  AND archivado = 0
                   AND reporte_padre_id IS NULL
                   AND categoria_id = %s
                   AND latitud BETWEEN %s AND %s
                   AND longitud BETWEEN %s AND %s
+                ORDER BY creado_en ASC
                 """,
                 (categoria_id, lat - delta, lat + delta, lng - delta, lng + delta),
             )
-            padre_id = None
-            codigo_padre = None
+            emergencia_existente = None
             for cand in cur.fetchall():
-                if distancia_metros(lat, lng, float(cand["latitud"]), float(cand["longitud"])) <= 20.0:
-                    padre_id = cand["id"]
-                    codigo_padre = cand["codigo_seguimiento"]
+                if (
+                    distancia_metros(lat, lng, float(cand["latitud"]), float(cand["longitud"]))
+                    <= radio_afectacion_metros
+                ):
+                    emergencia_existente = cand
                     break
+
+            if emergencia_existente:
+                emergencia_id = emergencia_existente["id"]
+                ya_registrado = False
+
+                if usuario_id is not None:
+                    cur.execute(
+                        """
+                        SELECT id FROM reporte_afectados
+                        WHERE reporte_id = %s AND usuario_id = %s
+                        """,
+                        (emergencia_id, usuario_id),
+                    )
+                    ya_registrado = cur.fetchone() is not None
+
+                if not ya_registrado:
+                    cur.execute(
+                        """
+                        INSERT INTO reporte_afectados (reporte_id, usuario_id, es_anonimo)
+                        VALUES (%s, %s, %s)
+                        """,
+                        (emergencia_id, usuario_id, 1 if es_anonimo else 0),
+                    )
+                    cur.execute(
+                        """
+                        UPDATE reportes
+                        SET afectados = afectados + 1, apoyos = apoyos + 1
+                        WHERE id = %s
+                        """,
+                        (emergencia_id,),
+                    )
+
+                cur.execute("SELECT afectados FROM reportes WHERE id = %s", (emergencia_id,))
+                actualizada = cur.fetchone()
+
+                conn.commit()
+                return jsonify({
+                    "id": emergencia_id,
+                    "codigo_seguimiento": emergencia_existente["codigo_seguimiento"],
+                    "barrio": emergencia_existente["barrio"] or barrio,
+                    "estado": emergencia_existente["estado"],
+                    "validado": bool(emergencia_existente["validado"]),
+                    "afectados": actualizada["afectados"] if actualizada else emergencia_existente["afectados"],
+                    "sumado_a_emergencia": True,
+                    "ya_estaba_registrado": ya_registrado,
+                }), 200
+
+            foto_url = None
+            archivo_foto = request.files.get("foto")
+            if archivo_foto and archivo_foto.filename:
+                if not extension_permitida(archivo_foto.filename):
+                    return jsonify({"error": "Formato de imagen no permitido (usa png, jpg, jpeg o webp)"}), 400
+                ext = archivo_foto.filename.rsplit(".", 1)[1].lower()
+                nombre_seguro = secure_filename(f"{secrets.token_hex(8)}.{ext}")
+                archivo_foto.save(UPLOAD_FOLDER / nombre_seguro)
+                foto_url = f"/uploads/{nombre_seguro}"
 
             codigo = generar_codigo_seguimiento()
             cur.execute(
                 """
                 INSERT INTO reportes (
                     codigo_seguimiento, usuario_id, categoria_id, entidad_id,
-                    reporte_padre_id, descripcion, barrio, latitud, longitud, foto_url, estado
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Recibido')
+                    reporte_padre_id, descripcion, barrio, latitud, longitud,
+                    foto_url, estado, validado, afectados
+                ) VALUES (%s, %s, %s, %s, NULL, %s, %s, %s, %s, %s, 'Recibido', FALSE, 1)
                 """,
                 (
                     codigo,
                     usuario_id,
                     categoria_id,
                     entidad_id,
-                    padre_id,
                     descripcion,
                     barrio,
                     lat,
@@ -364,19 +430,23 @@ def crear_reporte():
             )
             nuevo_id = cur.lastrowid
 
-            if padre_id:
-                cur.execute(
-                    "UPDATE reportes SET apoyos = apoyos + 1 WHERE id = %s",
-                    (padre_id,),
-                )
+            cur.execute(
+                """
+                INSERT INTO reporte_afectados (reporte_id, usuario_id, es_anonimo)
+                VALUES (%s, %s, %s)
+                """,
+                (nuevo_id, usuario_id, 1 if es_anonimo else 0),
+            )
 
         conn.commit()
         return jsonify({
             "id": nuevo_id,
             "codigo_seguimiento": codigo,
             "barrio": barrio,
-            "agrupado_a_codigo": codigo_padre,
             "estado": "Recibido",
+            "validado": False,
+            "afectados": 1,
+            "sumado_a_emergencia": False,
         }), 201
     except Exception:
         if conn:
@@ -392,6 +462,17 @@ def listar_reportes():
     estado = (request.args.get("estado") or "").strip()
     entidad_id = (request.args.get("entidad_id") or "").strip()
     barrio = (request.args.get("barrio") or "").strip()
+    solo_validados = (request.args.get("solo_validados") or "").strip().lower() in {
+        "1",
+        "true",
+        "si",
+        "sí",
+    }
+    archivado_raw = (request.args.get("archivado") or "").strip().lower()
+    incluir_archivados_raw = (request.args.get("incluir_archivados") or "").strip().lower()
+
+    ver_archivados = archivado_raw in {"1", "true", "si", "sí", "yes"}
+    incluir_archivados = incluir_archivados_raw in {"1", "true", "si", "sí", "yes"}
 
     sql = """
         SELECT
@@ -403,8 +484,12 @@ def listar_reportes():
             r.longitud,
             r.foto_url,
             r.estado,
+            r.validado,
+            r.archivado,
+            r.archivado_en,
             r.tiempo_estimado_horas,
             r.apoyos,
+            r.afectados,
             r.reporte_padre_id,
             r.creado_en AS fecha_creacion,
             r.actualizado_en,
@@ -419,33 +504,155 @@ def listar_reportes():
     """
     params = []
 
-    if estado:
-        sql += " AND r.estado = %s"
-        params.append(estado)
-
-    if entidad_id:
-        sql += " AND r.entidad_id = %s"
-        params.append(entidad_id)
-
-    if barrio:
-        sql += " AND LOWER(TRIM(r.barrio)) = LOWER(%s)"
-        params.append(barrio)
-
-    sql += " ORDER BY r.creado_en DESC LIMIT 200"
-
     conn = None
     try:
         conn = obtener_conexion()
         with conn.cursor() as cur:
+            if ver_archivados or incluir_archivados:
+                solicitante = obtener_usuario_solicitante(cur)
+                if not solicitante or (solicitante.get("rol") or "").lower() != "admin":
+                    return jsonify({"error": "Acceso exclusivo para administradores"}), 403
+
+            if ver_archivados:
+                sql += " AND COALESCE(r.archivado, 0) = 1"
+            elif not incluir_archivados:
+                sql += " AND COALESCE(r.archivado, 0) = 0"
+
+            if solo_validados:
+                sql += " AND r.validado = 1"
+
+            if estado:
+                sql += " AND r.estado = %s"
+                params.append(estado)
+
+            if entidad_id:
+                sql += " AND r.entidad_id = %s"
+                params.append(entidad_id)
+
+            if barrio:
+                sql += " AND LOWER(TRIM(r.barrio)) = LOWER(%s)"
+                params.append(barrio)
+
+            sql += " ORDER BY r.creado_en DESC LIMIT 200"
+
             cur.execute(sql, params)
             filas = cur.fetchall()
 
         for fila in filas:
-            for campo in ("fecha_creacion", "actualizado_en", "fecha_resolucion"):
+            fila["validado"] = bool(fila.get("validado"))
+            fila["archivado"] = bool(fila.get("archivado"))
+            for campo in ("fecha_creacion", "actualizado_en", "fecha_resolucion", "archivado_en"):
                 if isinstance(fila.get(campo), datetime):
                     fila[campo] = fila[campo].isoformat()
 
         return jsonify(filas), 200
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.route("/api/reportes/<int:reporte_id>/validar", methods=["PATCH"])
+def validar_reporte(reporte_id: int):
+    conn = None
+    try:
+        conn = obtener_conexion()
+        with conn.cursor() as cur:
+            solicitante = obtener_usuario_solicitante(cur)
+            if not solicitante:
+                return jsonify({"error": "Debes iniciar sesión para validar reportes"}), 401
+
+            if (solicitante.get("rol") or "").lower() != "admin":
+                return jsonify({"error": "Acceso exclusivo para administradores"}), 403
+
+            cur.execute("SELECT id, validado FROM reportes WHERE id = %s", (reporte_id,))
+            rep = cur.fetchone()
+            if not rep:
+                return jsonify({"error": "Reporte no encontrado"}), 404
+
+            cur.execute("UPDATE reportes SET validado = TRUE WHERE id = %s", (reporte_id,))
+
+        conn.commit()
+        return jsonify({"id": reporte_id, "validado": True}), 200
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.route("/api/reportes/<int:reporte_id>/archivar", methods=["PATCH"])
+def archivar_reporte(reporte_id: int):
+    conn = None
+    try:
+        conn = obtener_conexion()
+        with conn.cursor() as cur:
+            solicitante = obtener_usuario_solicitante(cur)
+            if not solicitante:
+                return jsonify({"error": "Debes iniciar sesión para archivar reportes"}), 401
+
+            if (solicitante.get("rol") or "").lower() != "admin":
+                return jsonify({"error": "Acceso exclusivo para administradores"}), 403
+
+            cur.execute(
+                "SELECT id, estado, archivado FROM reportes WHERE id = %s",
+                (reporte_id,),
+            )
+            rep = cur.fetchone()
+            if not rep:
+                return jsonify({"error": "Reporte no encontrado"}), 404
+
+            if rep["estado"] != "Solucionado":
+                return jsonify({"error": "Solo se pueden archivar reportes en estado Solucionado"}), 400
+
+            ahora = datetime.now(timezone.utc).replace(tzinfo=None)
+            cur.execute(
+                """
+                UPDATE reportes
+                SET archivado = TRUE, archivado_en = %s, validado = TRUE
+                WHERE id = %s
+                """,
+                (ahora, reporte_id),
+            )
+
+        conn.commit()
+        return jsonify({"id": reporte_id, "archivado": True}), 200
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise
+    finally:
+        if conn:
+            conn.close()
+
+
+@app.route("/api/reportes/<int:reporte_id>", methods=["DELETE"])
+def eliminar_reporte(reporte_id: int):
+    conn = None
+    try:
+        conn = obtener_conexion()
+        with conn.cursor() as cur:
+            solicitante = obtener_usuario_solicitante(cur)
+            if not solicitante:
+                return jsonify({"error": "Debes iniciar sesión para eliminar reportes"}), 401
+
+            if (solicitante.get("rol") or "").lower() != "admin":
+                return jsonify({"error": "Acceso exclusivo para administradores"}), 403
+
+            cur.execute("SELECT id FROM reportes WHERE id = %s", (reporte_id,))
+            rep = cur.fetchone()
+            if not rep:
+                return jsonify({"error": "Reporte no encontrado"}), 404
+
+            cur.execute("DELETE FROM reportes WHERE id = %s", (reporte_id,))
+
+        conn.commit()
+        return jsonify({"id": reporte_id, "eliminado": True}), 200
+    except Exception:
+        if conn:
+            conn.rollback()
+        raise
     finally:
         if conn:
             conn.close()
@@ -494,24 +701,32 @@ def actualizar_estado_reporte(reporte_id: int):
                 else actual["tiempo_estimado_horas"]
             )
 
+            validar_al_avanzar = nuevo_estado != "Recibido"
+
             if nuevo_estado == "Solucionado":
                 ahora = datetime.now(timezone.utc).replace(tzinfo=None)
                 cur.execute(
                     """
                     UPDATE reportes
-                    SET estado = %s, tiempo_estimado_horas = %s, fecha_resolucion = %s
+                    SET estado = %s,
+                        tiempo_estimado_horas = %s,
+                        fecha_resolucion = %s,
+                        validado = CASE WHEN %s THEN TRUE ELSE validado END
                     WHERE id = %s
                     """,
-                    (nuevo_estado, tiempo_final, ahora, reporte_id),
+                    (nuevo_estado, tiempo_final, ahora, 1 if validar_al_avanzar else 0, reporte_id),
                 )
             else:
                 cur.execute(
                     """
                     UPDATE reportes
-                    SET estado = %s, tiempo_estimado_horas = %s, fecha_resolucion = NULL
+                    SET estado = %s,
+                        tiempo_estimado_horas = %s,
+                        fecha_resolucion = NULL,
+                        validado = CASE WHEN %s THEN TRUE ELSE validado END
                     WHERE id = %s
                     """,
-                    (nuevo_estado, tiempo_final, reporte_id),
+                    (nuevo_estado, tiempo_final, 1 if validar_al_avanzar else 0, reporte_id),
                 )
 
         conn.commit()
@@ -519,6 +734,7 @@ def actualizar_estado_reporte(reporte_id: int):
             "id": reporte_id,
             "estado": nuevo_estado,
             "tiempo_estimado_horas": tiempo_final,
+            "validado": True if validar_al_avanzar else None,
         }), 200
     except Exception:
         if conn:

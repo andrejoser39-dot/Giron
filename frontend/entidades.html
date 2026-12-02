@@ -24,9 +24,9 @@
             </a>
 
             <nav class="nav-links" aria-label="Navegación principal">
-                    <a href="./index.html" class="nav-link">Reportar</a>
-                    <a href="./controlpublico.html" class="nav-link">Control Público</a>
-                    <a href="./entidades.html" class="nav-link" id="nav-entidades" style="display: none;">Entidades</a>
+                <a href="./index.html" class="nav-link">Reportar</a>
+                <a href="./controlpublico.html" class="nav-link">Control Público</a>
+                <a href="./entidades.html" class="nav-link active" id="nav-entidades" style="display: none;">Entidades</a>
             </nav>
         </div>
     </header>
@@ -56,7 +56,7 @@
 
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
                 <a href="./controlpublico.html" class="btn btn-primary">Ir a Control Público</a>
-                <a href="./index.html" class="btn btn-secondary">Volver a Reportar</a>
+                <a href="./index.html" class="btn btn-secondary" style="width: auto;">Volver a Reportar</a>
             </div>
         </section>
 
@@ -71,7 +71,7 @@
                 <div>
                     <h2>Bandeja Administrativa de Emergencias</h2>
                     <p id="subtitulo-acceso" class="card-subtitle">
-                        Filtra por código GIR-, entidad o barrio, asigna horas requeridas y actualiza el estado de cada reporte.
+                        Valida reportes, filtra por código GIR-, entidad o barrio, archiva resueltos y actualiza el estado de cada reporte.
                     </p>
                 </div>
             </div>
@@ -101,10 +101,9 @@
                     </select>
                 </div>
 
-                <div>
-                    <button type="button" id="btn-limpiar-filtros-entidades" class="btn btn-secondary">
-                        Limpiar filtros
-                    </button>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" id="btn-limpiar-filtros-entidades" class="btn btn-secondary" style="width: auto;">Limpiar filtros</button>
+                    <button type="button" id="btn-toggle-archivados" class="btn btn-secondary" style="width: auto;">Ver archivados</button>
                 </div>
             </div>
 
@@ -117,13 +116,14 @@
                             <th>Categoría / Entidad</th>
                             <th>Descripción</th>
                             <th>Estado</th>
-                            <th>Tiempo requerido</th>
+                            <th>Creación</th>
+                            <th>Resolución</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
                     <tbody id="tabla-reportes">
                         <tr>
-                            <td colspan="7">Cargando reportes...</td>
+                            <td colspan="8">Cargando reportes...</td>
                         </tr>
                     </tbody>
                 </table>

@@ -1,4 +1,10 @@
-import { actualizarEstadoReporte, obtenerReportes } from "./api.js";
+import {
+  actualizarEstadoReporte,
+  archivarReporte,
+  eliminarReporte,
+  obtenerReportes,
+  validarReporte,
+} from "./api.js";
 
 const tbody = document.getElementById("tabla-reportes");
 const avisoEntidades = document.getElementById("aviso-entidades");
@@ -10,10 +16,12 @@ const buscarInput = document.getElementById("buscar-codigo-entidades");
 const filtroEntidadSelect = document.getElementById("filtro-entidad-entidades");
 const filtroBarrioSelect = document.getElementById("filtro-barrio-entidades");
 const btnLimpiarFiltros = document.getElementById("btn-limpiar-filtros-entidades");
+const btnToggleArchivados = document.getElementById("btn-toggle-archivados");
 
 const ESTADOS = ["Recibido", "En revisión", "En reparación", "Solucionado"];
 
 let todosLosReportes = [];
+let viendoArchivados = false;
 
 function obtenerUsuarioSesion() {
   try {
@@ -67,6 +75,16 @@ function formatearFechaHora(fechaIso) {
   });
 }
 
+function obtenerTotalAfectados(rep) {
+  const raw = rep?.afectados ?? rep?.apoyos ?? 1;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : 1;
+}
+
+function estaValidado(rep) {
+  return rep?.validado === true || rep?.validado === 1;
+}
+
 function resumirResolucionYEficacia(rep) {
   const inicio = rep.fecha_creacion ? new Date(rep.fecha_creacion) : null;
   const fin = rep.fecha_resolucion ? new Date(rep.fecha_resolucion) : null;
@@ -96,6 +114,13 @@ function resumirResolucionYEficacia(rep) {
     fechaTexto: "Pendiente",
     eficaciaTexto: abiertoTexto,
   };
+}
+
+function sincronizarBotonArchivados() {
+  if (!btnToggleArchivados) return;
+  btnToggleArchivados.textContent = viendoArchivados
+    ? "Ver activos"
+    : "Ver archivados";
 }
 
 function poblarOpcionesFiltros(reportes) {
@@ -180,7 +205,9 @@ function renderizarReportesAdmin(reportes) {
     const filaVacia = document.createElement("tr");
     const celda = document.createElement("td");
     celda.colSpan = 8;
-    celda.textContent = "No hay reportes que coincidan con el filtro actual.";
+    celda.textContent = viendoArchivados
+      ? "No hay reportes archivados que coincidan con el filtro actual."
+      : "No hay reportes que coincidan con el filtro actual.";
     filaVacia.appendChild(celda);
     tbody.appendChild(filaVacia);
     return;
@@ -188,6 +215,7 @@ function renderizarReportesAdmin(reportes) {
 
   for (const rep of reportes) {
     const tr = document.createElement("tr");
+    const afectados = obtenerTotalAfectados(rep);
 
     const tdId = document.createElement("td");
     tdId.textContent = rep.codigo_seguimiento || `#${rep.id}`;
@@ -199,7 +227,12 @@ function renderizarReportesAdmin(reportes) {
     tdCatEnt.textContent = `${rep.categoria || "General"} · ${rep.entidad || "Entidad municipal"}`;
 
     const tdDesc = document.createElement("td");
-    tdDesc.textContent = rep.descripcion || "Sin descripción";
+    const estadoArchivo = viendoArchivados
+      ? `Archivado${rep.archivado_en ? ` · ${formatearFechaHora(rep.archivado_en)}` : ""}`
+      : estaValidado(rep)
+        ? "Validado"
+        : "Pendiente validación";
+    tdDesc.innerHTML = `<div>${rep.descripcion || "Sin descripción"}</div><small>${afectados} ${afectados === 1 ? "afectado" : "afectados"} · ${estadoArchivo}</small>`;
 
     const tdEstado = document.createElement("td");
     const badge = document.createElement("span");
@@ -215,68 +248,171 @@ function renderizarReportesAdmin(reportes) {
     tdResolucion.innerHTML = `<div>${infoRes.fechaTexto}</div><small>${infoRes.eficaciaTexto}</small>`;
 
     const tdAccion = document.createElement("td");
-    const select = document.createElement("select");
-    select.setAttribute(
-      "aria-label",
-      `Cambiar estado de ${rep.codigo_seguimiento || rep.id}`
-    );
+    const contenedorAcciones = document.createElement("div");
+    contenedorAcciones.className = "acciones-reporte";
 
-    for (const estado of ESTADOS) {
-      const option = document.createElement("option");
-      option.value = estado;
-      option.textContent = estado;
-      if (estado === rep.estado) {
-        option.selected = true;
+    const filaSecundarios = document.createElement("div");
+    filaSecundarios.className = "acciones-fila-secundarios";
+
+    const btnBorrar = document.createElement("button");
+    btnBorrar.type = "button";
+    btnBorrar.className = "btn-accion-tabla btn-accion-borrar";
+    btnBorrar.textContent = "Borrar";
+
+    let select = null;
+    let btnGuardar = null;
+    let btnValidar = null;
+    let btnArchivar = null;
+
+    const bloquearControles = (bloqueado) => {
+      btnBorrar.disabled = bloqueado;
+      if (btnGuardar) btnGuardar.disabled = bloqueado;
+      if (select) select.disabled = bloqueado;
+      if (btnValidar) btnValidar.disabled = bloqueado;
+      if (btnArchivar) btnArchivar.disabled = bloqueado;
+    };
+
+    if (!viendoArchivados) {
+      const filaEstado = document.createElement("div");
+      filaEstado.className = "acciones-fila-estado";
+
+      select = document.createElement("select");
+      select.setAttribute(
+        "aria-label",
+        `Cambiar estado de ${rep.codigo_seguimiento || rep.id}`
+      );
+
+      for (const estado of ESTADOS) {
+        const option = document.createElement("option");
+        option.value = estado;
+        option.textContent = estado;
+        if (estado === rep.estado) {
+          option.selected = true;
+        }
+        select.appendChild(option);
       }
-      select.appendChild(option);
+
+      btnGuardar = document.createElement("button");
+      btnGuardar.type = "button";
+      btnGuardar.className = "btn-accion-tabla btn-accion-guardar";
+      btnGuardar.textContent = "Guardar";
+
+      filaEstado.append(select, btnGuardar);
+      contenedorAcciones.appendChild(filaEstado);
+
+      if (!estaValidado(rep)) {
+        btnValidar = document.createElement("button");
+        btnValidar.type = "button";
+        btnValidar.className = "btn-accion-tabla btn-accion-validar";
+        btnValidar.textContent = "Validar";
+        filaSecundarios.appendChild(btnValidar);
+
+        btnValidar.addEventListener("click", async () => {
+          bloquearControles(true);
+          try {
+            await validarReporte(rep.id);
+            rep.validado = true;
+            mostrarAviso(
+              `Reporte ${rep.codigo_seguimiento || `#${rep.id}`} validado y visible en Control Público.`,
+              "ok"
+            );
+            aplicarFiltrosYRenderizar();
+          } catch (err) {
+            mostrarAviso(
+              `No se pudo validar el reporte ${rep.codigo_seguimiento || `#${rep.id}`}: ${err.message}`,
+              "error"
+            );
+            bloquearControles(false);
+          }
+        });
+      }
+
+      if (rep.estado === "Solucionado") {
+        btnArchivar = document.createElement("button");
+        btnArchivar.type = "button";
+        btnArchivar.className = "btn-accion-tabla btn-accion-archivar";
+        btnArchivar.textContent = "Archivar";
+        filaSecundarios.appendChild(btnArchivar);
+
+        btnArchivar.addEventListener("click", async () => {
+          bloquearControles(true);
+          try {
+            await archivarReporte(rep.id);
+            todosLosReportes = todosLosReportes.filter((item) => item.id !== rep.id);
+            poblarOpcionesFiltros(todosLosReportes);
+            aplicarFiltrosYRenderizar();
+            mostrarAviso(
+              `Reporte resuelto ${rep.codigo_seguimiento || `#${rep.id}`} archivado sin perder su historial.`,
+              "ok"
+            );
+          } catch (err) {
+            mostrarAviso(
+              `No se pudo archivar el reporte ${rep.codigo_seguimiento || `#${rep.id}`}: ${err.message}`,
+              "error"
+            );
+            bloquearControles(false);
+          }
+        });
+      }
+
+      btnGuardar.addEventListener("click", async () => {
+        bloquearControles(true);
+        const nuevoEstado = select.value;
+
+        try {
+          const res = await actualizarEstadoReporte(rep.id, nuevoEstado);
+          rep.estado = res.estado;
+          if (res.validado === true) {
+            rep.validado = true;
+          }
+          if (res.estado === "Solucionado") {
+            rep.fecha_resolucion = res.fecha_resolucion || new Date().toISOString();
+          } else {
+            rep.fecha_resolucion = null;
+          }
+
+          mostrarAviso(
+            `Reporte ${rep.codigo_seguimiento || `#${rep.id}`} actualizado a "${rep.estado}".`,
+            "ok"
+          );
+          aplicarFiltrosYRenderizar();
+        } catch (err) {
+          mostrarAviso(
+            `No se pudo actualizar el reporte ${rep.codigo_seguimiento || `#${rep.id}`}: ${err.message}`,
+            "error"
+          );
+          bloquearControles(false);
+        }
+      });
     }
 
-    const btnGuardar = document.createElement("button");
-    btnGuardar.type = "button";
-    btnGuardar.className = "btn btn-primary";
-    btnGuardar.textContent = "Guardar";
-    btnGuardar.style.marginLeft = "0.45rem";
-    btnGuardar.style.padding = "0.45rem 0.75rem";
-    btnGuardar.style.fontSize = "0.82rem";
+    filaSecundarios.appendChild(btnBorrar);
+    contenedorAcciones.appendChild(filaSecundarios);
+    tdAccion.appendChild(contenedorAcciones);
 
-    btnGuardar.addEventListener("click", async () => {
-      btnGuardar.disabled = true;
-      select.disabled = true;
+    btnBorrar.addEventListener("click", async () => {
+      const codigo = rep.codigo_seguimiento || `#${rep.id}`;
+      const confirmado = window.confirm(
+        `¿Eliminar definitivamente el reporte ${codigo}? Esta acción no se puede deshacer.`
+      );
+      if (!confirmado) return;
 
-      const nuevoEstado = select.value;
+      bloquearControles(true);
 
       try {
-        const res = await actualizarEstadoReporte(rep.id, nuevoEstado);
-        rep.estado = res.estado;
-        if (res.estado === "Solucionado") {
-          rep.fecha_resolucion = res.fecha_resolucion || new Date().toISOString();
-        } else {
-          rep.fecha_resolucion = null;
-        }
-
-        badge.className = claseBadgeEstado(rep.estado);
-        badge.textContent = rep.estado;
-
-        const actualizado = resumirResolucionYEficacia(rep);
-        tdResolucion.innerHTML = `<div>${actualizado.fechaTexto}</div><small>${actualizado.eficaciaTexto}</small>`;
-
-        mostrarAviso(
-          `Reporte ${rep.codigo_seguimiento || `#${rep.id}`} actualizado a "${rep.estado}".`,
-          "ok"
-        );
+        await eliminarReporte(rep.id);
+        todosLosReportes = todosLosReportes.filter((item) => item.id !== rep.id);
+        poblarOpcionesFiltros(todosLosReportes);
+        aplicarFiltrosYRenderizar();
+        mostrarAviso(`Reporte ${codigo} eliminado de la base de datos.`, "ok");
       } catch (err) {
         mostrarAviso(
-          `No se pudo actualizar el reporte ${rep.codigo_seguimiento || `#${rep.id}`}: ${err.message}`,
+          `No se pudo eliminar el reporte ${codigo}: ${err.message}`,
           "error"
         );
-      } finally {
-        btnGuardar.disabled = false;
-        select.disabled = false;
+        bloquearControles(false);
       }
     });
-
-    tdAccion.appendChild(select);
-    tdAccion.appendChild(btnGuardar);
 
     tr.append(tdId, tdBarrio, tdCatEnt, tdDesc, tdEstado, tdCreacion, tdResolucion, tdAccion);
     tbody.appendChild(tr);
@@ -298,10 +434,17 @@ btnLimpiarFiltros?.addEventListener("click", () => {
   aplicarFiltrosYRenderizar();
 });
 
+btnToggleArchivados?.addEventListener("click", () => {
+  viendoArchivados = !viendoArchivados;
+  sincronizarBotonArchivados();
+  cargarReportesVista();
+});
+
 async function cargarReportesVista() {
   const usuario = obtenerUsuarioSesion();
   const esAdmin = esAdministrador(usuario);
   sincronizarNavegacionAdmin(esAdmin);
+  sincronizarBotonArchivados();
 
   if (!esAdmin) {
     if (bloqueRestringido) bloqueRestringido.style.display = "block";
@@ -317,11 +460,13 @@ async function cargarReportesVista() {
   if (bloqueGestionAdmin) bloqueGestionAdmin.style.display = "block";
 
   if (subtituloAcceso) {
-    subtituloAcceso.textContent = `Sesión administrativa (${usuario.email}): gestiona estados, revisa fechas de resolución y mide la eficacia por reporte.`;
+    subtituloAcceso.textContent = viendoArchivados
+      ? `Sesión administrativa (${usuario.email}): revisando reportes archivados. Puedes eliminarlos definitivamente si ya no son necesarios.`
+      : `Sesión administrativa (${usuario.email}): valida reportes, gestiona estados, archiva resueltos y revisa vecinos afectados.`;
   }
 
   try {
-    const reportes = await obtenerReportes();
+    const reportes = await obtenerReportes({ archivado: viendoArchivados });
     todosLosReportes = Array.isArray(reportes) ? reportes : [];
     poblarOpcionesFiltros(todosLosReportes);
     aplicarFiltrosYRenderizar();

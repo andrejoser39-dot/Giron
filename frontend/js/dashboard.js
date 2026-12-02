@@ -67,6 +67,12 @@ function formatearFechaHora(fechaIso) {
   });
 }
 
+function obtenerTotalAfectados(rep) {
+  const raw = rep?.afectados ?? rep?.apoyos ?? 1;
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? num : 1;
+}
+
 function calcularMetricas(reportes) {
   const lista = Array.isArray(reportes) ? reportes : [];
   const total = lista.length;
@@ -79,11 +85,14 @@ function calcularMetricas(reportes) {
   };
 
   const tiemposHoras = [];
+  let totalAfectados = 0;
 
   for (const rep of lista) {
     if (conteo[rep.estado] !== undefined) {
       conteo[rep.estado] += 1;
     }
+
+    totalAfectados += obtenerTotalAfectados(rep);
 
     if (
       rep.tiempo_estimado_horas !== null &&
@@ -113,18 +122,19 @@ function calcularMetricas(reportes) {
   if (metricaSolucionadoEl) metricaSolucionadoEl.textContent = String(conteo["Solucionado"]);
 
   if (metricaEl) {
+    const sufijoAfectados = ` · ${totalAfectados} ${totalAfectados === 1 ? "vecino afectado" : "vecinos afectados"}`;
     if (tiemposHoras.length > 0) {
       const promedioHoras =
         tiemposHoras.reduce((acc, val) => acc + val, 0) / tiemposHoras.length;
       const promedioDias = (promedioHoras / 24).toFixed(1);
-      metricaEl.innerHTML = `<strong>${promedioHoras.toFixed(1)} Horas</strong> (${promedioDias} días promedio en ${tiemposHoras.length} ${tiemposHoras.length === 1 ? "reporte con tiempo asignado" : "reportes con tiempo asignado"})`;
+      metricaEl.innerHTML = `<strong>${promedioHoras.toFixed(1)} Horas</strong> (${promedioDias} días promedio en ${tiemposHoras.length} ${tiemposHoras.length === 1 ? "reporte con tiempo asignado" : "reportes con tiempo asignado"})${sufijoAfectados}`;
     } else {
-      metricaEl.innerHTML = `<strong>Sin tiempo asignado aún</strong> (${total} ${total === 1 ? "reporte registrado" : "reportes registrados"})`;
+      metricaEl.innerHTML = `<strong>Sin tiempo asignado aún</strong> (${total} ${total === 1 ? "emergencia validada" : "emergencias validadas"})${sufijoAfectados}`;
     }
   }
 
   if (resumenEstadosEl) {
-    resumenEstadosEl.textContent = `Total: ${total} · Recibidos: ${conteo["Recibido"]} · En revisión: ${conteo["En revisión"]} · En reparación: ${conteo["En reparación"]} · Solucionados: ${conteo["Solucionado"]}`;
+    resumenEstadosEl.textContent = `Emergencias validadas: ${total} · Afectados: ${totalAfectados} · Recibidos: ${conteo["Recibido"]} · En revisión: ${conteo["En revisión"]} · En reparación: ${conteo["En reparación"]} · Solucionados: ${conteo["Solucionado"]}`;
   }
 }
 
@@ -183,7 +193,7 @@ function renderizarTablaPublica(reportes) {
 
   if (!Array.isArray(reportes) || reportes.length === 0) {
     tablaPublicaEl.innerHTML =
-      '<tr><td colspan="7">No hay reportes públicos que coincidan con la búsqueda.</td></tr>';
+      '<tr><td colspan="7">No hay reportes públicos validados que coincidan con la búsqueda.</td></tr>';
     return;
   }
 
@@ -191,6 +201,7 @@ function renderizarTablaPublica(reportes) {
 
   for (const rep of reportes) {
     const tr = document.createElement("tr");
+    const afectados = obtenerTotalAfectados(rep);
 
     const tdCodigo = document.createElement("td");
     tdCodigo.textContent = rep.codigo_seguimiento || `#${rep.id}`;
@@ -202,7 +213,8 @@ function renderizarTablaPublica(reportes) {
     tdCatEnt.textContent = `${rep.categoria || "General"} · ${rep.entidad || "Entidad municipal"}`;
 
     const tdDesc = document.createElement("td");
-    tdDesc.textContent = rep.descripcion || "Sin descripción";
+    const textoBase = rep.descripcion || "Sin descripción";
+    tdDesc.textContent = `${textoBase} (${afectados} ${afectados === 1 ? "afectado" : "afectados"})`;
 
     const tdEstado = document.createElement("td");
     const badge = document.createElement("span");
@@ -249,8 +261,9 @@ async function cargarDashboardPublico() {
   sincronizarNavegacionAdmin();
 
   try {
-    const reportes = await obtenerReportes();
-    todosLosReportes = Array.isArray(reportes) ? reportes : [];
+    const reportes = await obtenerReportes({ solo_validados: true });
+    const lista = Array.isArray(reportes) ? reportes : [];
+    todosLosReportes = lista.filter((rep) => rep.validado !== false && rep.validado !== 0);
     calcularMetricas(todosLosReportes);
     poblarFiltroBarrios(todosLosReportes);
     aplicarFiltrosPublicos();

@@ -10,6 +10,7 @@ const correoInput = document.getElementById("registro-correo");
 const passwordInput = document.getElementById("registro-password");
 const btnAnonimo = document.getElementById("btn-anonimo");
 const formReporte = document.getElementById("form-reporte");
+const selectCategoria = document.getElementById("categoria_id");
 const inputBarrio = document.getElementById("barrio");
 const inputLat = document.getElementById("latitud");
 const inputLng = document.getElementById("longitud");
@@ -18,7 +19,7 @@ const navEntidades = document.getElementById("nav-entidades");
 
 const LAT_INICIAL = 7.0677;
 const LNG_INICIAL = -73.1706;
-const RADIO_DUPLICADO_METROS = 20;
+const RADIO_AFECTACION_METROS = 12;
 
 let mapa = null;
 let marcador = null;
@@ -67,6 +68,27 @@ function limpiarUbicacion() {
   }
 }
 
+async function consultarEmergenciaCercana(lat, lng) {
+  const categoriaId = selectCategoria?.value || null;
+  try {
+    const res = await verificarDuplicado(
+      lat,
+      lng,
+      RADIO_AFECTACION_METROS,
+      categoriaId
+    );
+    if (res?.es_duplicado) {
+      mostrarAviso(
+        res.mensaje ||
+          "Ya existe una emergencia activa de esta categoría cerca; al enviar te sumarás como afectado.",
+        "ok"
+      );
+    }
+  } catch (err) {
+    console.warn("Verificación de emergencia cercana no disponible:", err.message);
+  }
+}
+
 function iniciarMapa() {
   const mapaEl = document.getElementById("mapa");
   if (!mapaEl || typeof L === "undefined") return;
@@ -91,19 +113,17 @@ function iniciarMapa() {
       marcador = L.marker([lat, lng]).addTo(mapa);
     }
 
-    try {
-      const res = await verificarDuplicado(lat, lng, RADIO_DUPLICADO_METROS);
-      if (res?.es_duplicado) {
-        mostrarAviso(
-          res.mensaje || "Ya existe un reporte cercano registrado en esta zona.",
-          "ok"
-        );
-      }
-    } catch (err) {
-      console.warn("Verificación de duplicados no disponible:", err.message);
-    }
+    await consultarEmergenciaCercana(lat, lng);
   });
 }
+
+selectCategoria?.addEventListener("change", async () => {
+  const lat = parseFloat(inputLat?.value);
+  const lng = parseFloat(inputLng?.value);
+  if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+    await consultarEmergenciaCercana(lat, lng);
+  }
+});
 
 formRegistro?.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -208,13 +228,31 @@ formReporte?.addEventListener("submit", async (e) => {
 
   try {
     const resultado = await crearReporte(formData);
-    const partes = ["Reporte enviado correctamente."];
+    const partes = [];
 
-    if (resultado?.codigo_seguimiento) {
-      partes.push(`Código de seguimiento: ${resultado.codigo_seguimiento}.`);
-    }
-    if (resultado?.agrupado_a_codigo) {
-      partes.push(`Se vinculó como apoyo al ticket ${resultado.agrupado_a_codigo}.`);
+    if (resultado?.sumado_a_emergencia) {
+      if (resultado.ya_estaba_registrado) {
+        partes.push(
+          `Ya estabas registrado como afectado en la emergencia ${resultado.codigo_seguimiento}.`
+        );
+      } else {
+        partes.push(
+          `Te sumaste como vecino afectado a la emergencia ${resultado.codigo_seguimiento}.`
+        );
+      }
+      if (resultado.afectados !== undefined) {
+        partes.push(
+          `Total de afectados reportados: ${resultado.afectados}.`
+        );
+      }
+    } else {
+      partes.push("Reporte enviado correctamente.");
+      if (resultado?.codigo_seguimiento) {
+        partes.push(`Código de seguimiento: ${resultado.codigo_seguimiento}.`);
+      }
+      partes.push(
+        "Queda pendiente de validación por el administrador antes de publicarse en Control Público."
+      );
     }
 
     mostrarAviso(partes.join(" "), "ok");

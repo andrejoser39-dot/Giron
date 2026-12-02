@@ -1,112 +1,116 @@
-# GIRON — Sistema de Reportes Ciudadanos e Infraestructura Urbana
+# GIRON — Plataforma de Reporte Ciudadano y Seguimiento de Emergencias
 
-Plataforma web cívica diseñada para que los ciudadanos de Girón, Santander, reporten incidencias de infraestructura urbana (baches, alumbrado público, alcantarillado, deslizamientos y residuos), geolocalicen el punto exacto en un mapa interactivo y permitan el seguimiento transparente por parte de las entidades municipales.
-
----
-
-## Arquitectura y Tecnologías
-
-- **Frontend:** HTML5, CSS3, JavaScript modular (ES6+ con `Fetch API`) y mapas interactivos con **Leaflet** + OpenStreetMap.
-- **Backend:** Python 3 con **Flask**, `Flask-CORS`, `DBUtils` (*pool* de conexiones `PooledDB`), `PyMySQL`, `Werkzeug` (hashing de contraseñas y manejo seguro de archivos) y `python-dotenv`.
-- **Base de Datos:** **MySQL 8.0+** (`giron_db`) con modelo relacional normalizado (`entidades`, `categorias`, `usuarios`, `reportes`).
+**GIRON** es una aplicación web cívica para que los ciudadanos de **Girón, Santander**, reporten incidencias de infraestructura urbana y emergencias, ubiquen el punto exacto en un mapa interactivo y realicen el seguimiento transparente del estado de atención, mientras las entidades y la administración gestionan y resuelven cada caso[cite: 1, 2, 3, 4].
 
 ---
 
-## Estructura del Proyecto
+## Introducción al Usuario
 
-```text
-giron/
-├── basedatos/
-│   └── schema.sql              # Esquema relacional y datos semilla (entidades y categorías)
-├── frontend/
-│   ├── assets/                 # Hojas de estilo y recursos estáticos
-│   ├── js/
-│   │   ├── api.js              # Cliente HTTP centralizado hacia la API Flask
-│   │   ├── reporte.js          # Lógica de mapa Leaflet, registro y envío de reportes
-│   │   ├── entidades.js        # Gestión de tickets por entidad responsable
-│   │   └── dashboard.js        # Panel de control público y métricas
-│   ├── index.html              # Portal ciudadano (registro y creación de reportes)
-│   ├── entidades.html          # Vista operativa para entidades municipales
-│   └── controlpublico.html     # Tablero público de seguimiento ciudadano
-├── python/
-│   └── backend/
-│       ├── uploads/            # Evidencias fotográficas subidas por ciudadanos
-│       ├── app.py              # Servidor API REST en Flask
-│       └── requirements.txt    # Dependencias del entorno Python
-├── .env.example                # Plantilla de variables de entorno
-├── .gitignore                  # Exclusiones de Git (.env, venv, uploads, cachés)
-└── README.md
+Cuando ocurre un daño en la vía, un problema de alumbrado, alcantarillado o espacio público, reportarlo y saber en qué va el trámite puede volverse confuso. **GIRON** organiza la experiencia en tres vistas conectadas:
 
+* **Portal de Reporte (`index.html`):** permite registrarse, iniciar sesión o reportar en modo anónimo, seleccionar categoría y barrio, ubicar el caso en el mapa, adjuntar evidencia fotográfica y recibir un código único de seguimiento (`GIR-...`)[cite: 3].
+* **Control Público (`controlpublico.html`):** muestra una vista pública de solo lectura con métricas generales, vecinos afectados, conteos por estado (`Recibido`, `En revisión`, `En reparación`, `Solucionado`), búsqueda por código `GIR-` o texto y filtro por barrio o sector[cite: 1].
+* **Administración de Entidades (`entidades.html`):** bandeja exclusiva para usuarios con rol `admin` desde donde se validan reportes, se actualizan estados, se archivan casos resueltos, se alterna entre reportes activos y archivados y se eliminan registros de forma definitiva previa confirmación[cite: 2, 4].
 
-Estado Actual del Desarrollo
-Implementado y Probado
-Base de datos (giron_db): Tablas relacionales creadas con integridad referencial, estados de ciclo de vida (Recibido, En revisión, En reparación, Solucionado) y datos iniciales de entidades y categorías.
+---
 
-API REST en Flask (app.py):
+## ¿Qué Hace la Plataforma Hoy?
 
-GET /api/health — Verificación del estado del servidor y conexión al pool de MySQL.
+* **Registro, inicio de sesión y modo anónimo:** permite crear cuentas (`POST /api/usuarios`), iniciar sesión verificando contraseñas (`POST /api/login`) y mantener la sesión en el navegador (`sesion-nav.js`), o enviar reportes sin datos personales en modo anónimo[cite: 3, 4].
+* **Detección de emergencias cercanas y conteo de afectados:** verifica si ya existe una emergencia activa y no archivada de la misma categoría dentro de un radio cercano (`12 m` en el flujo activo / `20 m` configurable en verificación de duplicados)[cite: 1, 2]. Si existe, suma al nuevo vecino como afectado sobre esa emergencia en lugar de duplicar el registro[cite: 1, 2].
+* **Evidencia fotográfica y código `GIR-`:** admite imágenes (`png`, `jpg`, `jpeg` o `webp`) servidas desde `/uploads/...` y asigna un código de seguimiento `GIR-XXXXXX` para rastrear el caso[cite: 1].
+* **Validación y Control Público:** los reportes pasan por validación administrativa antes de publicarse en `controlpublico.html`, donde se visualizan indicadores, vecinos afectados, fechas de creación y culminación, y filtros por código/texto o barrio[cite: 1, 2].
+* **Gestión administrativa completa (`rol: admin`):**
+  * Validación de reportes (`PATCH /api/reportes/<id>/validar`)[cite: 2].
+  * Cambio de estado (`Recibido`, `En revisión`, `En reparación`, `Solucionado`) mediante `PATCH /api/reportes/<id>/estado`, registrando `fecha_resolucion` al marcar como `Solucionado` y calculando el tiempo de resolución[cite: 2].
+  * Archivado de reportes solucionados (`PATCH /api/reportes/<id>/archivar`) para limpiar la bandeja operativa sin perder el historial en MySQL[cite: 2].
+  * Alternancia entre **Ver activos** y **Ver archivados** (`GET /api/reportes?archivado=true|false`) protegida por rol `admin` tanto en interfaz como en el backend[cite: 2, 4].
+  * Eliminación definitiva de reportes (`DELETE /api/reportes/<id>`) con confirmación previa[cite: 2].
+  * Filtros en la bandeja administrativa por código `GIR-`/texto, entidad responsable y barrio/sector, con botón para limpiar filtros[cite: 2, 4].
 
-POST /api/usuarios — Registro de usuarios ciudadanos con validación de correo y almacenamiento seguro de contraseñas (generate_password_hash).
+---
 
-POST /verificar-duplicado — Detección geográfica mediante fórmula de Haversine en un radio configurable (20 m por defecto) para evitar reportes duplicados.
+## Tutorial Rápido de Uso
 
-POST /api/reportes — Creación de tickets con generación automática de código de seguimiento (GIR-XXXXXX), soporte para modo anónimo o usuario registrado, subida de evidencia fotográfica (/uploads/...) y agrupación automática de apoyos sobre reportes activos cercanos de la misma categoría.
+### 1. Reportar una emergencia o sumarse como afectado (`index.html`)
 
-GET /api/reportes — Listado filtrable por estado y entidad_id.
+1. Abre `index.html` y ve a la sección **Reportar**[cite: 3].
+2. Regístrate, inicia sesión o selecciona continuar en **modo anónimo**[cite: 3].
+3. Elige la **categoría**, escribe el **barrio o sector** y detalla la **descripción** del problema[cite: 3].
+4. Marca la ubicación en el mapa, adjunta una fotografía si tienes evidencia y envía el formulario[cite: 3].
+5. Si es un caso nuevo, anota tu **código `GIR-...`**; si ya había una emergencia activa cercana de la misma categoría, quedarás sumado como **afectado** en ese reporte[cite: 1, 2].
 
-PATCH /api/reportes/<id>/estado — Actualización de estado con registro automático de fecha_resolucion al marcar como Solucionado.
+### 2. Consultar el seguimiento público (`controlpublico.html`)
 
-Portal Ciudadano (index.html + api.js + reporte.js): Mapa interactivo centrado en Girón, captura de coordenadas, aviso de reportes cercanos y envío funcional de reportes hacia MySQL.
+1. Entra a **Control Público** desde la barra de navegación superior[cite: 1, 3].
+2. Consulta el resumen de emergencias validadas, vecinos afectados y totales por estado (`Recibido`, `En revisión`, `En reparación`, `Solucionado`)[cite: 1].
+3. Filtra por código `GIR-...`, palabra clave o **barrio / sector** para revisar el estado y la fecha de creación o culminación[cite: 1].
 
-Instalación y Ejecución Local
-1. Configurar la Base de Datos
-Abre MySQL Workbench o tu cliente MySQL.
+### 3. Administrar reportes, archivados y borrados (`entidades.html`)
 
-Ejecuta el script basedatos/schema.sql para crear giron_db, sus tablas y los registros iniciales de entidades y categorias.
-2. Configurar Variables de Entorno
-Copia .env.example a .env en la raíz del proyecto y ajusta tus credenciales:
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=tu_contrasena_mysql
-DB_NAME=giron_db
-FLASK_PORT=5000
-FLASK_ENV=development
-MAX_UPLOAD_MB=5
+1. Inicia sesión con una cuenta de rol **`admin`** y abre **Entidades** (los usuarios sin rol `admin` ven el aviso de acceso restringido)[cite: 2, 4].
+2. Usa la búsqueda por código/texto, **Entidad responsable**, **Barrio / sector** o **Limpiar filtros** para ubicar los casos[cite: 2, 4].
+3. En **Acción**, puedes **Validar** el reporte, cambiar su estado y pulsar **Guardar**, **Archivar** cuando esté
+---
 
-3. Levantar el Backend (Flask)
-# Crear y activar entorno virtual (desde la raíz o python/backend)
-python -m venv venv
-source venv/Scripts/activate      # En Windows (Git Bash)
-# source venv/bin/activate        # En Linux / macOS
+## Introducción al usuario
 
-# Instalar dependencias
-pip install -r python/backend/requirements.txt
+Reportar un problema en la calle o en el barrio suele ser confuso cuando no se sabe qué entidad atiende el caso o qué pasó después de avisar. **GIRON** centraliza ese proceso en tres espacios claros:
 
-# Iniciar el servidor
-python python/backend/app.py
+* **Portal de Reporte (`index.html`):** permite registrarse, iniciar sesión o reportar en modo anónimo, ubicar el problema en el mapa, adjuntar evidencia fotográfica y obtener un código único de seguimiento (`GIR-...`)[cite: 3].
+* **Control Público (`controlpublico.html`):** ofrece una vista pública de solo lectura con métricas generales, conteo de vecinos afectados, estados de atención (`Recibido`, `En revisión`, `En reparación`, `Solucionado`), búsqueda por código `GIR-` o texto y filtro por barrio o sector[cite: 1].
+* **Administración de Entidades (`entidades.html`):** bandeja exclusiva para administradores desde donde se validan reportes, se cambia su estado, se archivan los casos solucionados, se alterna entre reportes activos y archivados y se eliminan registros de forma definitiva previa confirmación[cite: 2, 4].
 
-4. Abrir el Frontend
-Sirve la carpeta frontend/ con un servidor local (por ejemplo Live Server en VS Code) y accede a index.html.
+---
 
-Próximos Pasos y Mejoras Futuras
-Corto Plazo (Conexión de Vistas Restantes)
-[ ] Conectar entidades.html (entidades.js): Listar los tickets asignados a cada entidad, visualizar la evidencia fotográfica (resolverUrlEvidencia) y permitir cambiar estados (En revisión, En reparación, Solucionado) mediante PATCH /api/reportes/<id>/estado.
+## ¿Qué es capaz de hacer la plataforma?
 
-[ ] Conectar controlpublico.html (dashboard.js): Mostrar indicadores públicos (total de reportes, resueltos, pendientes), mapa de calor o marcadores generales y buscador por codigo_seguimiento (GIR-XXXXXX).
+* **Registro, inicio de sesión y modo anónimo:** los usuarios pueden crear una cuenta o entrar con su correo y contraseña para asociar sus reportes, o bien reportar sin datos personales en modo anónimo.
+* **Detección de emergencias cercanas y conteo de afectados:** al reportar, el sistema evalúa si ya existe una emergencia activa no archivada de la misma categoría dentro de un radio cercano (`12 m`). Si existe, suma al nuevo vecino como afectado en lugar de duplicar el incidente, evitando que se repita el mismo problema en la misma cuadra[cite: 1, 2].
+* **Evidencia fotográfica y códigos `GIR-`:** permite adjuntar imágenes (`png`, `jpg`, `jpeg` o `webp`) y genera un código de seguimiento (`GIR-...`) para consultar el avance del reporte.
+* **Control Público transparente:** muestra únicamente los reportes validados y activos para la ciudadanía, con indicadores de estado, vecinos afectados, fechas de creación y resolución, y filtros por código/texto o barrio[cite: 1].
+* **Gestión administrativa completa (`rol: admin`):**
+  * Validación de reportes para hacerlos visibles en **Control Público**[cite: 1, 2].
+  * Actualización de estados (`Recibido`, `En revisión`, `En reparación`, `Solucionado`) y cálculo de tiempo de resolución[cite: 2].
+  * Archivado de reportes en estado `Solucionado` para mantener limpia la bandeja operativa conservando su historial en base de datos[cite: 2].
+  * Vista de **Archivados** exclusiva para administradores (`Ver archivados` / `Ver activos`) y borrado definitivo con confirmación[cite: 2, 4].
+* **Filtros combinados en la bandeja administrativa:** búsqueda por código `GIR-` o texto, filtrado por entidad responsable y filtrado por barrio o sector, con botón para limpiar filtros[cite: 2, 4].
 
-[ ] Conectar formulario de registro en index.html: Enlazar #form-registro con POST /api/usuarios para guardar el usuario_id en sesión al crear reportes no anónimos.
+---
 
-Mediano Plazo (Seguridad y Experiencia de Usuario)
-[ ] Inicio de sesión y roles (POST /api/login): Autenticación con check_password_hash y control de acceso diferenciado para roles ciudadano, entidad y admin (JWT o sesiones).
+## Tutorial de uso
 
-[ ] Consulta pública por código (GET /api/reportes/codigo/<codigo>): Endpoint dedicado para que cualquier ciudadano consulte el historial y estado de su ticket sin exponer el listado completo.
+### 1. Cómo reportar una emergencia (`index.html`)
 
-[ ] Geolocalización automática del dispositivo: Botón "Usar mi ubicación actual" mediante la API navigator.geolocation del navegador.
+1. Abre la plataforma en tu navegador e ingresa a la sección **Reportar**[cite: 3].
+2. Si lo deseas, regístrate o inicia sesión; también puedes continuar en **modo anónimo**[cite: 3].
+3. Selecciona la **categoría** del problema (por ejemplo, *Calles en mal estado / Baches*, alumbrado, alcantarillado o espacio público), indica el **barrio o sector** y escribe una **descripción** clara con referencias del lugar[cite: 3].
+4. Marca la ubicación exacta en el **mapa** y adjunta una foto si cuentas con evidencia.
+5. Envía el reporte:
+   * Si es una emergencia nueva, recibirás un **código `GIR-...`** para hacer seguimiento.
+   * Si ya existía una emergencia activa muy cercana de la misma categoría, quedarás registrado como **afectado** adicional sobre ese caso[cite: 1, 2].
 
-Largo Plazo (Escalabilidad)
-[ ] Notificaciones al ciudadano: Envío de correo electrónico cuando un reporte cambie de estado o sea marcado como Solucionado.
+### 2. Cómo consultar el estado de un reporte (`controlpublico.html`)
 
-[ ] Optimización de imágenes: Compresión y redimensionamiento automático de evidencias en el backend antes de guardarlas en disco o almacenamiento en la nube (S3 / Cloudinary).
+1. Ve a **Control Público** en la barra de navegación superior[cite: 1, 3].
+2. Revisa el resumen de emergencias validas, vecinos afectados y cantidades por estado (`Recibido`, `En revisión`, `En reparación`, `Solucionado`)[cite: 1].
+3. Escribe tu código `GIR-...` o palabra clave en **Buscar por código GIR- o texto** o filtra por **barrio / sector** para ubicar el caso y ver su fecha de creación y de culminación[cite: 1].
 
-[ ] Despliegue en producción: Configuración con Gunicorn detrás de Nginx, variables de entorno seguras y respaldos programados de giron_db.
+### 3. Cómo gestionar reportes como administrador (`entidades.html`)
+
+1. Inicia sesión con una cuenta que tenga rol **`admin`** y entra a **Entidades** (si no tienes rol de administrador, el acceso quedará restringido)[cite: 2, 4].
+2. Filtra la tabla por código `GIR-`/texto, **Entidad responsable** o **Barrio / sector**, o usa **Limpiar filtros** para volver a ver todo[cite: 2, 4].
+3. En la columna **Acción** de cada fila[cite: 2]:
+   * **Validar:** aprueba el reporte para que aparezca en **Control Público**[cite: 1, 2].
+   * **Cambiar estado + Guardar:** selecciona el nuevo estado (`Recibido`, `En revisión`, `En reparación` o `Solucionado`) y haz clic en **Guardar**[cite: 2].
+   * **Archivar:** disponible cuando el reporte está en `Solucionado`; lo retira de la bandeja activa manteniendo su registro en MySQL[cite: 2].
+   * **Borrar:** elimina definitivamente el reporte de la base de datos tras confirmar el mensaje de advertencia[cite: 2].
+4. Haz clic en **Ver archivados** para revisar los reportes archivados y, si corresponde, borrarlos definitivamente; luego pulsa **Ver activos** para regresar a la bandeja principal[cite: 2, 4].
+
+---
+
+## Estructura general del proyecto
+
+* `basedatos/schema.sql`: estructura de tablas y relaciones en MySQL[cite: 4].
+* `frontend/`: interfaces `index.html`, `controlpublico.html`, `entidades.html`, estilos en `assets/stilo.css` y scripts en `js/` (`api.js`, `reporte.js`, `dashboard.js`, `entidades.js`, `sesion-nav.js`)[cite: 4].
+* `python/backend/app.py`: API en Flask con conexión a MySQL mediante pool, validación de roles, lógica de proximidad (`12 m`) y carga de evidencias en `uploads/`[cite: 4].
